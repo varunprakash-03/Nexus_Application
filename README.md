@@ -1,5 +1,23 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 4 · Local incident detector
+
+With Nexus and the backup service running, use a separate PowerShell window at the project root. Run `.\detector.ps1 -Build` to build, test and launch, or `.\detector.ps1` to reuse the JAR. Ctrl+C stops only the detector in that terminal.
+
+- [Current signals](http://127.0.0.1:18085/api/status) show the Nexus Actuator health result and the backup sign-in page check independently.
+- [Incidents](http://127.0.0.1:18085/api/incidents) lists open incidents followed by up to 100 resolved incidents in memory. A restart clears them.
+- [Prometheus exposition](http://127.0.0.1:18085/actuator/prometheus) exposes probe timings by signal, active flags and incident counts. No scraper or dashboard is installed yet.
+
+The detector is local, unauthenticated and read-only. Never expose port 18085 externally. The sign-in probe cannot verify backup freshness or file integrity. See [detection rules](docs/adr/0006-detection.md).
+
+Run the isolated tests without starting the detector or stopping any live services.
+
+```powershell
+Push-Location services\document-service\document-service
+.\mvnw.cmd -B -ntp -f ../../../platform/incident-detector/pom.xml verify
+Pop-Location
+```
+
 ## Document Service CI
 
 [CI](.github/workflows/ci.yml) runs the **Document Service** check on pushes to `main` and pull requests whose base is `main`. A feature branch push triggers it through an open PR targeting `main`. The job runs for all changed paths so a required check can always report. It verifies the Spring Boot service only. The React build, browser suite, continuity service and deployments are outside this job.
@@ -35,6 +53,8 @@ From the module directory, use `.\mvnw.cmd test` for all tests without repackagi
 5. [JaCoCo](https://www.jacoco.org/jacoco/trunk/doc/maven.html) instruments the test JVM and builds an HTML report at verification. A successful job uploads only the coverage directory as `document-service-coverage` for seven days. Coverage is informational. There is no minimum percentage.
 
 ### First GitHub run and merge protection
+
+The [first run](https://github.com/varunprakash-03/Nexus_Application/actions/runs/52273978049) passed. The [Protect main ruleset](https://github.com/varunprakash-03/Nexus_Application/settings/rules/30697248) now requires an up-to-date pull request with the Document Service check from GitHub Actions, prevents deletion and force pushes, and allows solo merging. The following setup notes are for reproducing the configuration in another repository.
 
 1. Before your first push, confirm the branch is named `main` with `git branch --show-current`. If it is still `master` and you intend to rename it, use `git branch -m main`. Review staged files with `git diff --cached --name-only` and `git diff --cached`. Include both wrapper scripts and the wrapper properties. Keep credentials and local environment files out of Git.
 2. After you authorize and push the initial commit to `main`, open **Actions → CI → Document Service**. Check the test summary and build result. Download the coverage artifact from the run summary and open the extracted index.html. A second run with unchanged dependency inputs can demonstrate a cache hit.

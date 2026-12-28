@@ -41,3 +41,9 @@ The CI workflow targets pushes and pull requests to main. One read-only Ubuntu 2
 Verified in a clean temporary Windows copy without .env or frontend assets to avoid the running JAR lock. All 16 tests passed, none skipped. JaCoCo reported 205/224 lines and 46/52 branches. An Ubuntu Temurin 21 container ran the Linux wrapper and six unit tests successfully. actionlint passed. Two separate intentional failures in scratch files returned exit code 1 for a failed assertion and a compilation error. The portal health endpoint and backup login remained available.
 
 At setup the repository had no commits, no remote and an unborn master branch. No branch rename, push, hosted run or GitHub settings changes were made. After the first authorized push to main, verify the hosted Linux integration run and coverage download, then require Document Service on main. See the README for branch protection and reproduction steps.
+
+## Protected main and Phase 4 detection
+
+Initial commit 5bae46f reached main. GitHub Actions run 52273978049 succeeded and published the coverage artifact. Verified active ruleset 30697248 on main with mandatory PR, zero review approvals, strict Document Service check from GitHub Actions, deletion and force-push protection. Branch protection was verified via the API. A live blocked PR has not been tested.
+
+On feature/incident-detector, three Maven tests passed. Local startup on 18085 reported both checks healthy, empty incident history and per-target Prometheus samples. Real local applications stayed online. The transient failures, relapse and HTTP faults used isolated tests. No detector CI job yet. Phase 3 credential narrowing remains outstanding. Next, add a Prometheus scraper and test loss of the detector itself.

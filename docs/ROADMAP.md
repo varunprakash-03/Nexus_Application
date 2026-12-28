@@ -2,8 +2,8 @@
 
 1. Document Service implemented with upload recovery, revision history and keyed retries. Crash testing remains open.
 2. Nexus local portal implemented with identity, document permissions, employee profiles and leave decisions. One Spring Boot deployment.
-3. Active. Independent snapshots, criticality and update scoring, search, downloads and synthetic policy comparisons implemented. Isolate source privileges next.
-4. Telemetry, deterministic detection and isolated chaos experiments.
+3. Independent snapshots, criticality and update scoring, search, downloads and synthetic policy comparisons implemented. Source privilege isolation remains open.
+4. Active. Local probes, deterministic incidents, recovery and Prometheus metrics implemented. Add independent scraping, dashboards, tracing and isolated service failures next.
 5. Read-only investigation with baseline comparisons.
 6. Authorized retrieval and downtime assistance.
 7. Durable deferred requests, revalidation and idempotent recovery.
