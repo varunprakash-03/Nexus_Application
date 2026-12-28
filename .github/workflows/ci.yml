@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  document-service:
+    name: Document Service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/document-service/document-service
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/document-service/document-service/pom.xml
+            services/document-service/document-service/.mvn/wrapper/maven-wrapper.properties
+
+      - name: Compile, test and verify
+        run: |
+          chmod +x ./mvnw
+          ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Publish JaCoCo report
+        uses: actions/upload-artifact@v7
+        with:
+          name: document-service-coverage
+          path: services/document-service/document-service/target/site/jacoco/
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shared backups · Nexus</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8f6;color:#143832;font:16px/1.55 "Segoe UI",sans-serif}
+main,nav{width:min(92%,890px);margin:auto}header,article{background:white;border-bottom:1px solid #dce5e0}
+nav,article,form{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0}
+b{font-size:24px}a,button{color:#116252;font-weight:600}main{padding:34px 0}h1{letter-spacing:-.035em;margin:0}
+#state{background:#fcf1d8;color:#644009;padding:15px;border-left:4px solid #d28434}
+input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c9dad5}input{min-width:0;flex:1}
+button{background:#126153;color:white;cursor:pointer}article{padding:16px;flex-wrap:wrap}
+strong{overflow-wrap:anywhere}small{display:block;color:#516961}a:hover{text-decoration-thickness:2px}
+</style>
+<header><nav><b>Nexus</b><a href="/logout">Sign out</a></nav></header>
+<main>
+<h1>Shared backups</h1>
+<p>Saved copies only. Private documents are excluded. Copies expire 24 hours after the last catalog check.</p>
+<p id="state" role="status">Checking backup storage…</p>
+<form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
+<section aria-label="Saved documents"></section>
+</main>
+<script>
+const form=document.querySelector('form'), list=document.querySelector('section'), state=document.querySelector('#state')
+async function refresh(){
+  list.replaceChildren()
+  form.querySelector('button').disabled=true
+  try {
+    const response=await fetch('/api/backup?q='+encodeURIComponent(form.querySelector('input').value),{headers:{Accept:'application/json'}})
+    if(response.status===401||response.redirected){location.assign('/login');return}
+    if(!response.ok)throw Error()
+    const data=await response.json()
+    if(!data.checkedAt){state.textContent='No verified snapshot yet. Try again in a minute.';return}
+    const status={SOURCE_UNAVAILABLE:'Source unavailable. These copies may be stale.',PARTIAL:'Some files could not be verified.',SYNCED:'Saved snapshot.'}
+    state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'. '+data.skipped+' shared files omitted.'
+    if(data.expired)return
+    if(!data.documents.length)list.textContent='No matching backups.'
+    for(const d of data.documents){
+      const row=document.createElement('article'),name=document.createElement('strong'),info=document.createElement('small'),link=document.createElement('a')
+      name.textContent=d.filename
+      info.textContent='Version '+d.revision+' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes'
+      link.textContent='Download copy'
+      link.href='/api/backup/'+d.id+'/'+d.revision+'/download'
+      name.append(info);row.append(name,link);list.append(row)
+    }
+  }catch{state.textContent='Backup unavailable. Try again shortly.'}
+  finally{form.querySelector('button').disabled=false}
+}
+form.onsubmit=e=>{e.preventDefault();refresh()}
+refresh()
+</script>
+</html>

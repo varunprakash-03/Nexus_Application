@@ -1,0 +1,116 @@
+# ChaosMind · Nexus employee portal
+
+## Document Service CI
+
+[CI](.github/workflows/ci.yml) runs the **Document Service** check on pushes to `main` and pull requests whose base is `main`. A feature branch push triggers it through an open PR targeting `main`. The job runs for all changed paths so a required check can always report. It verifies the Spring Boot service only. The React build, browser suite, continuity service and deployments are outside this job.
+
+### Run the same checks locally
+
+Use JDK 21, a running Docker Engine with Linux containers and network access for the first downloads. The wrapper supplies Maven. No Compose stack, local passwords or GitHub secrets are needed. Start in the repository root.
+
+Windows PowerShell
+
+```powershell
+Push-Location services\document-service\document-service
+.\mvnw.cmd --batch-mode --no-transfer-progress verify
+Pop-Location
+```
+
+Linux
+
+```bash
+cd services/document-service/document-service
+chmod +x ./mvnw
+./mvnw --batch-mode --no-transfer-progress verify
+```
+
+From the module directory, use `.\mvnw.cmd test` for all tests without repackaging, or `.\mvnw.cmd -Dtest=UploadFailureTests test` for the Mockito unit suite without Docker. Substitute `./mvnw` on Linux. If Windows locks a running portal JAR, run `test` there and use a separate clean checkout for full verification. Open `target/site/jacoco/index.html` after successful verification. Surefire writes local test results to `target/surefire-reports/`.
+
+### What the runner does
+
+1. GitHub checks out the revision on a fresh Ubuntu 24.04 runner with read-only repository access. For an ordinary PR, the default checkout tests the proposed merge. The workflow does not persist Git credentials.
+2. [setup-java](https://github.com/actions/setup-java#caching-packages-dependencies) selects Temurin 21 and restores Maven downloads using the service POM and wrapper properties as cache inputs. A cold cache costs download time. Tests run on every check. Action input paths are relative to the repository root, while shell steps run inside the nested Maven module.
+3. The Linux wrapper uses LF line endings and gets execute permission on the runner even when committed from Windows. Maven reads its version from `.mvn/wrapper/maven-wrapper.properties`. The `verify` lifecycle compiles code, runs tests through Surefire, packages the JAR and produces coverage. Compilation errors, failed tests, missing Docker for integration tests or zero discovered tests fail the job.
+4. [Testcontainers](https://java.testcontainers.org/test_framework_integration/manual_lifecycle_control/) starts a disposable PostgreSQL 17 and SeaweedFS 4.59 pair per test JVM. Spring receives mapped ports and generated credentials before context startup. Flyway creates the schema. HTTP and transaction tests exercise these real stores. The resource reaper cleans up at JVM exit. Both unit and integration classes use the Surefire `*Tests` convention.
+5. [JaCoCo](https://www.jacoco.org/jacoco/trunk/doc/maven.html) instruments the test JVM and builds an HTML report at verification. A successful job uploads only the coverage directory as `document-service-coverage` for seven days. Coverage is informational. There is no minimum percentage.
+
+### First GitHub run and merge protection
+
+1. Before your first push, confirm the branch is named `main` with `git branch --show-current`. If it is still `master` and you intend to rename it, use `git branch -m main`. Review staged files with `git diff --cached --name-only` and `git diff --cached`. Include both wrapper scripts and the wrapper properties. Keep credentials and local environment files out of Git.
+2. After you authorize and push the initial commit to `main`, open **Actions → CI → Document Service**. Check the test summary and build result. Download the coverage artifact from the run summary and open the extracted index.html. A second run with unchanged dependency inputs can demonstrate a cache hit.
+3. Once GitHub has seen the successful check, open **Settings → Branches → Add classic branch protection rule** if available. Enter `main`, enable **Require a pull request before merging** and **Require status checks to pass before merging**, then select **Document Service** from GitHub Actions. Save the rule. For solo development leave required approvals off. Optionally require branches to be up to date. Avoid bypasses if the rule should also cover administrators. [GitHub branch protection guide](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule)
+4. Open a test PR targeting `main`. Verify the check appears and merging waits for it. A deliberately failing assertion on that temporary branch should block merging. Revert the assertion and confirm the rerun succeeds. Protection availability depends on repository visibility and plan. No paid infrastructure is required by the project.
+
+## Phase 3 · Shared backups
+
+The worker prioritizes shared documents listed in the optional PowerShell environment variable `$env:CONTINUITY_CRITICAL_IDS` (comma-separated document UUIDs, set before startup). No IDs are configured by default. Recent revisions, read frequency, file size and 30-day update counts also influence selection. See [benchmark results and reproduction](docs/cache-benchmark.md).
+
+Start the primary as described below. In a separate PowerShell terminal at the repository root run `.\continuity.ps1 -Build` once, then `.\continuity.ps1` for subsequent starts. This script starts only the backup database and Java service. Keep Docker running. Use the same fictional login as Nexus in a separate [backup session](http://127.0.0.1:18083/).
+
+1. Upload a fictional Shared file and a Private file through [Nexus](http://127.0.0.1:18082/).
+2. Wait for a catalog check after both uploads. The worker starts after two seconds and waits one minute between completed scans. Search by filename on the backup page. Only eligible shared files within the cache budget appear. Refresh via Search.
+3. Download the saved revision and compare its hash with the original using Get-FileHash. A successful scan with zero shared files leaves an empty library.
+4. The backup service reads primary PostgreSQL directly. Stopping only the portal does not interrupt that connection. Use the automated disconnected-source test below to simulate a source failure safely.
+
+Run `.\continuity.ps1 -Build` to execute the three continuity tests before startup. With both JARs built, Chrome installed, frontend dependencies installed and all three stores running, reproduce the browser check from a fresh root shell.
+
+```powershell
+. .\local.ps1
+Set-Location frontend\employee-portal
+.\node_modules\.bin\playwright.cmd test -c playwright.backup.config.ts
+```
+
+The browser test starts temporary servers on 18081 and 18084 using nexus_tests and backup_browser_tests. The Java tests use continuity_tests. All test data is fictional. See [snapshot policy and boundaries](docs/adr/0005-continuity.md).
+
+Use fictional data only. The local Phase 2 build combines React, Spring Boot, PostgreSQL and SeaweedFS. No AI or continuity service runs here.
+
+## Start on Windows
+
+Use Docker Desktop with Linux containers, JDK 21, Node.js and npm. Verified locally with Node 26.15.1 and npm 11.21.3. In PowerShell at the repository root run
+
+```powershell
+.\portal.ps1 -Build
+```
+
+This starts the two Compose services, installs locked frontend dependencies, builds React, runs Maven verification, packages the UI and starts the JAR. On later runs use `.\portal.ps1` to reuse the JAR. Rebuild after source changes. Press Ctrl+C in its terminal to stop Java. Use `docker compose stop` only when other local sessions no longer need the stores.
+
+Open [Nexus](http://127.0.0.1:18082/). The script generates local passwords in the ignored root .env. Use the matching value without the variable name. Never share that file.
+
+| Username | Local password field | Capabilities |
+|---|---|---|
+| employee | CM_EMPLOYEE_PASSWORD | Maya Chen can request leave and manage her documents |
+| manager | CM_MANAGER_PASSWORD | Sam Rivera can decide Maya's requests and manage his own documents |
+
+The first launch starts with an empty library. The portal uses the nexus_portal PostgreSQL schema to keep it separate from an older service on 18080. The older build lacks authorization. Stop it before using sensitive data and keep all data fictional. The original schema remains in place. V3 assigns existing demo documents to employee within each migrated schema. Files stay in the same development bucket under random keys. Schemas provide logical separation only.
+
+## Five-minute demo
+
+1. Sign in as employee. Upload one private text file and another with Shared access.
+2. Select the private filename, upload a revision, then download version 1. Search by filename and inspect each SHA-256 value.
+3. Open My profile, then Time off. Submit a future request. Overlapping pending or approved dates are rejected.
+4. Sign out and sign in as manager. Verify the private document is absent. Download the shared document. Approve or reject the pending request.
+5. Return as employee to check the final decision. The portal refreshes on tab entry.
+
+## Development and verification
+
+With Docker services running, use a new shell from the repository root. The browser test uses installed Chrome and launches a temporary JAR on port 18081.
+
+```powershell
+. .\local.ps1
+Set-Location services\document-service\document-service
+.\mvnw.cmd verify
+Set-Location ..\..\..\frontend\employee-portal
+.\node_modules\.bin\playwright.cmd test
+```
+
+The browser suite uses the persistent nexus_tests schema and shared development bucket. Document Service Maven tests use disposable containers. The rollback test intentionally causes a database error. For frontend development run `npm.cmd run dev` in frontend/employee-portal while the packaged server runs on 18082. Standalone Maven uses existing dist assets when present. Use the root build script for a fresh integrated artifact.
+
+## API
+
+GET /api/csrf provides the token for X-CSRF-TOKEN on POST. Send form fields username and password to POST /api/login, retain the session cookie and refresh the token after login. POST /api/logout ends the session. GET /api/me returns the profile.
+
+- GET or POST /api/documents lists or creates files. Use q, mine and page for search. Upload the multipart file field with visibility PRIVATE by default or PUBLIC for signed-in employees. Limit 5 MiB. Names start with an ASCII letter or digit and allow letters, digits, spaces, dots, underscores and hyphens up to 150 characters.
+- GET /api/documents/{id} returns current metadata. Append /download for verified bytes. GET or POST /api/documents/{id}/versions lists or appends revisions. Append /{number} or /{number}/download for a specific revision. Pages hold up to 25 rows. Both POSTs accept a UUID Idempotency-Key.
+- GET or POST /api/leave lists visible requests or accepts starts, ends and reason. Dates use YYYY-MM-DD and server validation uses UTC. POST /api/leave/{id}/decision accepts outcome APPROVED or REJECTED.
+
+Read [storage](docs/adr/0001-document-storage.md), [recovery](docs/adr/0002-upload-reconciliation.md), [concurrent revisions](docs/adr/0003-revisions.md) and [portal decisions](docs/adr/0004-portal.md). Cleanup is report-only by default. Keep deletion disabled in the shared development bucket.

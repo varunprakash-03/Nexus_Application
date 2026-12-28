@@ -1,0 +1,67 @@
+# Local configuration, credentials and private keys
+.env
+.env.*
+!.env.example
+!.env.*.example
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+.aws/
+
+# Java and build output
+target/
+build/
+out/
+.gradle/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+*.war
+*.exec
+hs_err_pid*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node.js and browser tests
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+
+# IDE and OS files
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local Docker overrides and volume data
+compose.override.yml
+compose.override.yaml
+docker-compose.override.yml
+docker-compose.override.yaml
+.docker/
+docker-data/
+.volumes/
+
+# Logs
+*.log

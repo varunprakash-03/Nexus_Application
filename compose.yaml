@@ -1,0 +1,38 @@
+name: chaosmind
+services:
+  continuity-db:
+    profiles: ["continuity"]
+    image: postgres:17
+    environment:
+      POSTGRES_USER: continuity
+      POSTGRES_PASSWORD: ${CM_BACKUP_PASSWORD:-}
+    ports: ["127.0.0.1:25432:5432"]
+    volumes: ["continuity:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U continuity"]
+      interval: 3s
+      retries: 20
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: ${CM_DB_PASSWORD:?Run local.ps1}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus"]
+      interval: 3s
+      retries: 20
+  objects:
+    image: chrislusf/seaweedfs:4.59
+    command: mini -dir=/data -ip.bind=0.0.0.0
+    environment:
+      AWS_ACCESS_KEY_ID: nexus
+      AWS_SECRET_ACCESS_KEY: ${CM_S3_SECRET:?Run local.ps1}
+      S3_BUCKET: documents
+    ports: ["127.0.0.1:18333:8333"]
+    volumes: ["objects:/data"]
+volumes:
+  continuity:
+  pg:
+  objects:

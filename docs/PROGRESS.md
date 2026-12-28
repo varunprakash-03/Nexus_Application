@@ -1,0 +1,43 @@
+# 2026-12-28 · Phase 1
+
+The existing nested Maven project compiled on Temurin 21.0.13.1. Git 2.49.0, Docker client and Linux engine 29.9.3 and Compose 5.7.0 verified. Compose started PostgreSQL 17 and SeaweedFS 4.59.
+
+PostgreSQL rejected the JVM's Asia/Calcutta zone. Dot-sourcing local.ps1 now sets JAVA_TOOL_OPTIONS to include UTC for Java processes in that shell. Maven verify packaged the Boot 4.2.1 JAR with three tests passed and none skipped. HTTP tests exercised upload, list, metadata, checksum, download, access count, invalid path, negative page and missing ID. Nonblocking warnings included package feed metadata HTTP 401 and Mockito agent loading.
+
+## Phase 1.2 · Upload recovery
+
+V2 adds pending_uploads. ADR 0002 describes atomic publication and scheduled reconciliation. Reporting is enabled by default, deletion is opt-in. Offline Maven verify passed 10 tests with zero failures, errors or skips. Real PostgreSQL exercised rollback and sequential claim exclusion. Mocked storage exercised failures, corrupt reads and retryable deletion. No live object deletion or concurrent race test was performed.
+
+## Phase 1.3 · Concurrent revisions
+
+Added append, paginated history, revision metadata and verified historical download. ADR 0003 explains parent locking. Offline Maven verify passed 12 tests, zero failures, errors or skips. Concurrent HTTP appends returned distinct revisions 2 and 3 with correct bytes. A separate PostgreSQL test observed a cleanup claim blocked by a publishing transaction, then succeeding after rollback. No live object deletion was performed.
+
+## Phase 1.4 and Phase 2 · Nexus portal
+
+V3 adds authenticated employee profiles, private and shared document access, upload reservations and leave decisions. EmployeeService and WorkflowService run in the same JAR. See ADR 0004. The React portal is built with TypeScript and Vite.
+
+Maven verify passed 15 tests. Chrome passed one combined desktop and mobile workflow covering login, upload, revision, historical download, profile, leave submission, private file filtering, rejection and sign-out. The backend suite covers approval and CSRF rejection. The packaged portal returned 200, anonymous document listing returned 401 and health reported UP on 18082.
+
+The older service on 18080 was left running. Use portal.ps1 with the separate nexus_portal schema. Earlier tests wrote fictional rows to the original schema before test isolation. Current tests use nexus_tests. The S3 bucket is shared. Keep cleanup in report mode.
+
+Next, test lease takeover after interruption, then design Phase 3 synchronization and authorization freshness. No external deployment or AI work yet.
+
+## Phase 3 · First independent snapshot
+
+Added platform/continuity-service, the continuity-db Compose profile service, local launcher and shared backup browser. Three Maven tests passed including expired snapshots, checksum rejection, private exclusion and authenticated HTTP download with a deliberately unreachable source. A Chrome test passed with two temporary processes, real storage and isolated schemas. It verified that only the shared upload appeared and that downloaded bytes matched. Live startup returned SYNCED with no eligible files, login 200 and anonymous JSON access 401. Nexus remained UP throughout the final checks.
+
+No destructive outage was injected. The serving and synchronization code currently share a process and primary credentials. Next, split source privileges, test interrupted takeover and benchmark selection against baselines before extending the cache. See ADR 0005.
+
+## Phase 3 · Cache evaluation and retry fencing
+
+Added optional critical document IDs, a 30-day revision penalty, and a [seven-policy replay](cache-benchmark.md). Critical-first LRU won on rotating demand among bounded policies retaining all critical files. Adaptive reduced transfers. No critical IDs were assigned to the running demo.
+
+Nexus passed 16 tests including expired reservation takeover and rollback of a delayed writer. Continuity passed five tests and the two-server browser test passed. Windows locked the original running JAR during repackaging. Restarted the backup service from a separate runtime copy and verified SYNCED, login 200 and Nexus UP. Next, narrow source credentials and verify isolation before Phase 4.
+
+## Document Service CI foundation
+
+The CI workflow targets pushes and pull requests to main. One read-only Ubuntu 24.04 job uses Temurin 21, Maven caching and the module wrapper to verify the backend. The stable check name is Document Service. Surefire runs all *Tests. IntegrationEnvironment supplies disposable PostgreSQL 17 and SeaweedFS 4.59 instances with generated credentials. This supersedes the earlier Maven test setup using nexus_tests. The browser suite still uses that schema. JaCoCo HTML is an informational artifact with seven-day retention. There is no deployment step.
+
+Verified in a clean temporary Windows copy without .env or frontend assets to avoid the running JAR lock. All 16 tests passed, none skipped. JaCoCo reported 205/224 lines and 46/52 branches. An Ubuntu Temurin 21 container ran the Linux wrapper and six unit tests successfully. actionlint passed. Two separate intentional failures in scratch files returned exit code 1 for a failed assertion and a compilation error. The portal health endpoint and backup login remained available.
+
+At setup the repository had no commits, no remote and an unborn master branch. No branch rename, push, hosted run or GitHub settings changes were made. After the first authorized push to main, verify the hosted Linux integration run and coverage download, then require Document Service on main. See the README for branch protection and reproduction steps.

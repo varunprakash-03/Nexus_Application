@@ -1,0 +1,22 @@
+{
+  "name": "nexus-employee-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "lucide-react": "latest"
+  },
+  "devDependencies": {
+    "vite": "latest",
+    "typescript": "latest",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@playwright/test": "latest",
+    "prettier": "latest"
+  }
+}

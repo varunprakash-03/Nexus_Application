@@ -1,0 +1,2 @@
+# Nexus employee portal
+Fictional employees need to locate current and earlier files, share approved material, check their profile and request time off. Managers also decide requests. Phase 2 is a local learning environment with real persisted workflows. Prioritize clarity about who can see files and whether an operation completed. Assume desktop and phone usage. Keep the interface direct, calm and legible.
