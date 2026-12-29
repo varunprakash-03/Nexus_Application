@@ -5,7 +5,7 @@
 3. Independent snapshots, criticality and update scoring, search, downloads and synthetic policy comparisons implemented. Source privilege isolation remains open.
 4. Verified local probes, incident recovery, isolated PostgreSQL, object storage and detector outages, Grafana dashboards and Loki to Tempo correlation.
 5. Read-only FastAPI and LangGraph workflow, offline reports, Gemini replay, PostgreSQL history, MCP tools, local HTTP monitoring, React operations dashboard and offline diagnosis checks. Held-out model evaluation across fault types remains open.
-6. Authorized retrieval and downtime assistance.
+6. Active. Authorized plain text excerpts and revision downloads implemented. Embeddings, hybrid retrieval and grounded answers remain open.
 7. Durable deferred requests, revalidation and idempotent recovery.
 8. Security and performance evaluation, CI, deployment and demonstration.
 

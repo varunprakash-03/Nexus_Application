@@ -61,6 +61,14 @@ class ContinuityTests {
             new Synchronizer(disconnected,db,transactions).synchronize();
             assertEquals("SOURCE_UNAVAILABLE",controller.search("").status());
             assertEquals(401, download(1,false).statusCode());
+            assertEquals(401, get("/passages?q=abc",false).statusCode());
+            assertEquals(400, get("/passages?q=%20",true).statusCode());
+            var passages = get("/passages?q=ABC",true);
+            assertEquals(200, passages.statusCode());
+            assertTrue(passages.body().contains("\"quote\":\"abc\""));
+            assertEquals(List.of(new BackupController.Passage(id,1,"rules.txt","abc",1)),
+                    controller.passages("ABC").documents());
+            assertTrue(controller.passages(".*").documents().isEmpty());
             var result = download(1,true);
             assertEquals(200,result.statusCode());
             assertEquals("abc",result.body());
@@ -68,10 +76,12 @@ class ContinuityTests {
         }
         db.update("update sync_state set checked_at=now()-interval '25 hours'");
         assertTrue(controller.search("").expired());
+        assertTrue(controller.passages("abc").documents().isEmpty());
         assertEquals(404,download(1,true).statusCode());
         worker.synchronize();
         when(source.catalog()).thenReturn(List.of(entry("PRIVATE",100,1)));
         worker.synchronize();
+        assertTrue(controller.passages("abc").documents().isEmpty());
         assertEquals(404,download(1,true).statusCode());
     }
 
@@ -90,14 +100,23 @@ class ContinuityTests {
         assertTrue(controller.search("").documents().isEmpty());
         worker.synchronize();
         assertEquals(200,download(2,true).statusCode());
+        assertEquals(2,controller.passages("abc").documents().getFirst().revision());
+        db.update("update copies set content_type='application/pdf' where id=?", id);
+        assertTrue(controller.passages("abc").documents().isEmpty());
+        db.update("update copies set content_type='text/plain' where id=?", id);
         db.update("update copies set body=? where id=?", "bad".getBytes(), id);
+        assertTrue(controller.passages("bad").documents().isEmpty());
         assertEquals(502,download(2,true).statusCode());
         worker.synchronize();
         assertTrue(controller.search("").documents().isEmpty());
     }
 
     private HttpResponse<String> download(int revision, boolean authorized) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/backup/"+id+"/"+revision+"/download"))
+        return get("/"+id+"/"+revision+"/download", authorized);
+    }
+
+    private HttpResponse<String> get(String path, boolean authorized) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+"/api/backup"+path))
                 .header("Accept","application/json");
         if (authorized) {
             String credentials = "employee:"+System.getenv("CM_EMPLOYEE_PASSWORD");

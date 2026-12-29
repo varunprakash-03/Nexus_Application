@@ -137,3 +137,7 @@ React and TypeScript built successfully. Vite warned about Lucide's use client d
 All 34 investigator tests passed. The rules matched 13/13 synthetic labels, including ten abstentions. Echoing the alarm matched 3/13. Eight local outages had independent labels. Three had saved investigations, all storage, and the rules matched all three. Three older runs lacked labels. One detector control recorded no incident.
 
 Both archived Gemini reviews matched the same storage incident. One operator receipt and one replay recorded three requests and 300 tokens combined. Evaluation sent zero model requests. General model accuracy, root cause accuracy, latency and billing remain unmeasured. See [ADR 0017](adr/0017-diagnosis-evaluation.md).
+
+## Phase 6.1 · Shared backup passage search
+
+Java 21 Maven verify passed all seven continuity tests against the isolated test schema. Coverage included unauthenticated requests, primary outage, replacement, expiry, revocation, corrupt content, malformed UTF-8 and Unicode excerpt boundaries. Headless Chrome at 390 and 1440 pixels used mocked responses to check safe text rendering, revision links and switching modes. No live portal upload or provider call was made. Exact phrase search covers plain text only. See [ADR 0018](adr/0018-backup-passages.md).

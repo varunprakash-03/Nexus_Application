@@ -12,22 +12,36 @@ b{font-size:24px}a,button{color:#116252;font-weight:600}main{padding:34px 0}h1{l
 input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c9dad5}input{min-width:0;flex:1}
 button{background:#126153;color:white;cursor:pointer}article{padding:16px;flex-wrap:wrap}
 strong{overflow-wrap:anywhere}small{display:block;color:#516961}a:hover{text-decoration-thickness:2px}
+blockquote{margin:0;flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #80b9a9;padding-left:14px}
+label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 </style>
 <header><nav><b>Nexus</b><a href="/logout">Sign out</a></nav></header>
 <main>
 <h1>Shared backups</h1>
 <p>Saved copies only. Private documents are excluded. Copies expire 24 hours after the last catalog check.</p>
 <p id="state" role="status">Checking backup storage…</p>
+<label><input type="checkbox" id="contents"> Find a phrase inside plain text files</label>
 <form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
 <section aria-label="Saved documents"></section>
 </main>
 <script>
 const form=document.querySelector('form'), list=document.querySelector('section'), state=document.querySelector('#state')
+const contents=document.querySelector('#contents'), query=form.querySelector('input')
+contents.onchange=()=>{
+  list.replaceChildren()
+  query.placeholder=contents.checked?'Enter an exact phrase':'Search by file name'
+  query.required=contents.checked
+  query.focus()
+}
 async function refresh(){
   list.replaceChildren()
+  const passages=contents.checked
+  if(passages&&!query.value.trim()){list.textContent='Enter a phrase to search.';return}
+  contents.disabled=true
   form.querySelector('button').disabled=true
   try {
-    const response=await fetch('/api/backup?q='+encodeURIComponent(form.querySelector('input').value),{headers:{Accept:'application/json'}})
+    const path=passages?'/api/backup/passages':'/api/backup'
+    const response=await fetch(path+'?q='+encodeURIComponent(query.value),{headers:{Accept:'application/json'}})
     if(response.status===401||response.redirected){location.assign('/login');return}
     if(!response.ok)throw Error()
     const data=await response.json()
@@ -35,17 +49,23 @@ async function refresh(){
     const status={SOURCE_UNAVAILABLE:'Source unavailable. These copies may be stale.',PARTIAL:'Some files could not be verified.',SYNCED:'Saved snapshot.'}
     state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'. '+data.skipped+' shared files omitted.'
     if(data.expired)return
-    if(!data.documents.length)list.textContent='No matching backups.'
+    if(!data.documents.length)list.textContent=passages?'No matching text. Try a shorter phrase or search by file name.':'No matching backups.'
+    else if(passages)list.textContent='First match per file, up to 10 files. Most recent first.'
     for(const d of data.documents){
       const row=document.createElement('article'),name=document.createElement('strong'),info=document.createElement('small'),link=document.createElement('a')
       name.textContent=d.filename
-      info.textContent='Version '+d.revision+' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes'
+      info.textContent='Version '+d.revision+(passages?' · Match on line '+d.line:' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes')
       link.textContent='Download copy'
       link.href='/api/backup/'+d.id+'/'+d.revision+'/download'
       name.append(info);row.append(name,link);list.append(row)
+      if(passages){
+        const quote=document.createElement('blockquote')
+        quote.textContent=d.quote
+        row.append(quote)
+      }
     }
   }catch{state.textContent='Backup unavailable. Try again shortly.'}
-  finally{form.querySelector('button').disabled=false}
+  finally{form.querySelector('button').disabled=false;contents.disabled=false}
 }
 form.onsubmit=e=>{e.preventDefault();refresh()}
 refresh()

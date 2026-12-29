@@ -1,5 +1,11 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 6.1 · Search inside shared backups
+
+Run `.\continuity.ps1 -Build` and sign in at [Shared backups](http://127.0.0.1:18083/) with a backup demo account. Select **Find a phrase inside plain text files** and enter a phrase from a synchronized fictional UTF-8 plain text document. Use **Download copy** to read the cited version. Clear the checkbox to search filenames across formats.
+
+Search matches literal text ignoring case. It shows one excerpt per file for up to ten files. A failed catalog check can leave outdated copies visible until the 24-hour cutoff. Use fictional phrases only. The query is in the request URL. See [ADR 0018](docs/adr/0018-backup-passages.md).
+
 ## Phase 5.8 · Offline diagnosis evaluation
 
 Run `.\investigator.ps1 -Evaluate` from the repository root with Python 3.12 and uv. Run `.\investigator.ps1 -Test` for the investigator test suite. No API key, Docker or running services are needed for evaluation.
