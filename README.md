@@ -13,6 +13,20 @@ Open `investigation.html` in the evidence folder printed at completion. Keep it 
 
 For a separate development session, start `.\investigator.ps1`. Open [local API docs](http://127.0.0.1:18086/docs). With the detector and Prometheus running, use `GET /incidents` and send `{}` to `POST /investigations/{incident_id}` for an active UUID. An empty list is expected when healthy. The standalone service uses metrics only. Loki and Tempo remain inside the optional lab. Keep the unauthenticated service on loopback. Stop it with Ctrl+C. [Workflow, evidence limits and evaluation](docs/adr/0010-investigator.md)
 
+### Persistent history
+
+With Docker Desktop running, `.\investigator.ps1` starts a separate PostgreSQL history store on loopback port 35432 and the API on 18086. Use `.\investigator.ps1 -Port 18087` when the original server is already running. The database uses its own volume and ignored secrets under `infrastructure/history`. Preserve both. For the database integration tests use `.\investigator.ps1 -TestHistory`. To stop just the store after the API exits, run `docker compose -f infrastructure/history/compose.yaml stop`.
+
+| Request | Purpose |
+|---|---|
+| GET /incidents | Active development incidents |
+| GET /incidents/history?origin=lab | Completed lab incidents. Omit origin for both sources |
+| GET /incidents/{incident_id} | Archived event and linked investigation IDs |
+| GET /investigations/history?incident_id={incident_id} | Reports for one incident. Omit the filter for all reports |
+| GET /investigations/{investigation_id} | Saved readings, rule assessment and provider reviews |
+
+Both history lists accept limit (1–100) and offset. Allow one ten-second poll for new lab results or model reviews. The collector imports local lab files and the detector's recent events. It cannot recover forgotten events. See [archive design and limitations](docs/adr/0012-investigation-history.md).
+
 ### Optional model review
 
 After the demo, select the saved evidence. Run the following from the repository root.

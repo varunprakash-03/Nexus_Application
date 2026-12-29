@@ -1,7 +1,9 @@
 [CmdletBinding(DefaultParameterSetName='Serve')]
 param(
     [Parameter(ParameterSetName='Tests')][switch]$Test,
+    [Parameter(ParameterSetName='HistoryTests')][switch]$TestHistory,
     [Parameter(ParameterSetName='Serve')][switch]$Ollama,
+    [Parameter(ParameterSetName='Serve')][ValidateRange(1024,65535)][int]$Port = 18086,
     [Parameter(ParameterSetName='Replay',Mandatory)][string]$Replay,
     [Parameter(ParameterSetName='Replay')][ValidateSet('gemini','openai','ollama')][string]$Provider = 'gemini',
     [Parameter(ParameterSetName='Replay')][switch]$ConfirmFreeTier,
@@ -16,16 +18,19 @@ try {
     if ($LASTEXITCODE) { throw 'Install Python 3.12 and check the project lockfile.' }
     if ($Test) {
         & .\.venv\Scripts\python.exe -m unittest -v
+    } elseif ($TestHistory) {
+        & "$PSScriptRoot/infrastructure/history/start.ps1"
+        & .\.venv\Scripts\python.exe -m unittest -v history_integration
     } elseif ($Replay) {
         $options = @('--provider', $Provider.ToLowerInvariant())
         if ($Preview) { $options += '--preview' }
         if ($ConfirmFreeTier) { $options += '--confirm-free-tier' }
         if ($AllowPaid) { $options += '--allow-paid' }
         & .\.venv\Scripts\python.exe replay.py $reportPath @options
-    } elseif ($Ollama) {
-        & .\.venv\Scripts\python.exe -m uvicorn investigator:local_app --factory --host 127.0.0.1 --port 18086 --no-proxy-headers
     } else {
-        & .\.venv\Scripts\python.exe -m uvicorn investigator:app --host 127.0.0.1 --port 18086 --no-proxy-headers
+        & "$PSScriptRoot/infrastructure/history/start.ps1"
+        $factory = if ($Ollama) { 'history:local_app' } else { 'history:default_app' }
+        & .\.venv\Scripts\python.exe -m uvicorn $factory --factory --host 127.0.0.1 --port $Port --no-proxy-headers
     }
     if ($LASTEXITCODE) { throw 'Investigator command failed.' }
 } finally { Pop-Location }

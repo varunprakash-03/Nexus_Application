@@ -103,3 +103,11 @@ Thirteen tests passed, including rejection of unapproved spending, unsupported d
 OpenAI is now the preferred replay provider. Offline preview on a saved storage incident showed three probe comparisons and both evidence flags. All 15 tests passed, including simulated hidden key entry and preview without provider access. Live verification still needs a local key and explicit paid invocation.
 
 Gemini 3.1 Flash-Lite subsequently became the default replay provider. All 18 offline tests passed, including a simulated quota error without fallback. A storage report preview showed one allowed request. Live verification needs a confirmed Free Tier project and key.
+
+## Phase 5.3 · Local investigation archive
+
+The operator reported a successful Gemini review of the storage incident using 93 input and eight output tokens. Recorded the supplied result separately with operator provenance. No additional model call was made.
+
+The initial PostgreSQL import and the new API startup each showed 13 incidents and three investigations. HTTP checks on 18087 showed 11 lab incidents, two resolved development incidents and zero active incidents. The storage investigation linked to the operator review. The existing API on 18086 remained available.
+
+On retry, all three PostgreSQL integration tests and 18 offline regression tests passed. Temporary tables covered repeat imports across API sessions, review linkage, rollback on invalid input and preserving resolution when older events arrive. The database container was not restarted.

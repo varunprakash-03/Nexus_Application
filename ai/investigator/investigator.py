@@ -35,6 +35,7 @@ class Request(BaseModel, extra="forbid"):
 
 
 class Report(BaseModel):
+    investigation_id: UUID | None = None
     incident: Incident
     model: Literal["mock"] = "mock"
     baseline: dict[Target, Reading]
@@ -69,13 +70,15 @@ class Sources:
         response.raise_for_status()
         return response.json()
 
-    def active(self):
+    def events(self):
         try:
-            items = TypeAdapter(list[Incident]).validate_python(
+            return TypeAdapter(list[Incident]).validate_python(
                 self.read(self.detector + "/api/incidents"))
-            return [i for i in items if i.resolved is None]
         except ERRORS:
             raise HTTPException(503, "Detector evidence unavailable") from None
+
+    def active(self):
+        return [i for i in self.events() if i.resolved is None]
 
     def probes(self, when):
         data = self.read(self.prometheus + "/api/v1/query", query=PROBES, time=when.timestamp())
@@ -117,6 +120,16 @@ def snapshot(incident, baseline, current, evidence):
                     warning=WARNING in evidence, span=WARNING in evidence and SPAN in evidence)
 
 
+def assessment(observed):
+    return {
+        "object-storage": ("Nexus lost bucket access.", "Check storage reachability and bucket permissions."),
+        "nexus-health": ("Nexus health checks failed.", "Inspect Nexus health and database connectivity."),
+        "backup-login": ("Backup sign-in checks failed.", "Inspect continuity service availability."),
+        "insufficient": ("Insufficient evidence of an isolated ongoing failure.",
+                         "Verify detector reachability, scrape freshness and dependencies."),
+    }[observed.supported()]
+
+
 def workflow(source, ollama=None):
     def metrics(state):
         incident = state["incident"]
@@ -152,18 +165,10 @@ def workflow(source, ollama=None):
         return {"evidence": evidence, "limitations": gaps}
 
     def assess(state):
-        target = state["incident"].target
         observed = snapshot(state["incident"], state["baseline"], state["current"], state["evidence"])
-        assessment = "Insufficient evidence of an isolated ongoing failure."
-        check = "Verify detector reachability, scrape freshness and dependencies."
-        if observed.supported() == target:
-            assessment, check = {
-                "object-storage": ("Nexus lost bucket access.", "Check storage reachability and bucket permissions."),
-                "nexus-health": ("Nexus health checks failed.", "Inspect Nexus health and database connectivity."),
-                "backup-login": ("Backup sign-in checks failed.", "Inspect continuity service availability."),
-            }[target]
+        finding, check = assessment(observed)
         provider_review = review(observed, "ollama", ollama) if ollama else None
-        return {"report": Report(**state, assessment=assessment, next_check=check,
+        return {"report": Report(**state, assessment=finding, next_check=check,
                                  provider_review=provider_review)}
 
     graph = StateGraph(State)
@@ -173,13 +178,16 @@ def workflow(source, ollama=None):
     return graph.compile()
 
 
-def create_app(source, ollama=None):
-    api = FastAPI(title="ChaosMind investigations")
+def create_app(source, ollama=None, history=None):
+    api = FastAPI(title="ChaosMind investigations", lifespan=history.lifespan if history else None)
+    if history:
+        history.register(api)
     api.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     graph = workflow(source, ollama)
 
     @api.get("/incidents")
     def active() -> list[Incident]:
+        """Only currently open development incidents. Use /incidents/history for archived lab runs."""
         return source.active()
 
     @api.post("/investigations/{incident_id}")
@@ -188,14 +196,12 @@ def create_app(source, ollama=None):
         if not incident:
             raise HTTPException(404, "Active incident not found")
         with tracing_context(enabled=False):
-            return graph.invoke({"incident": incident, "trace_id": request.trace_id})["report"]
+            report = graph.invoke({"incident": incident, "trace_id": request.trace_id})["report"]
+        if history:
+            report.investigation_id = history.save_live(report)
+        return report
 
     return api
-
-
-def local_app():
-    return create_app(Sources(httpx.Client(timeout=4, trust_env=False)),
-                      ollama=httpx.Client(timeout=60, trust_env=False))
 
 
 app = create_app(Sources(httpx.Client(timeout=4, trust_env=False)))

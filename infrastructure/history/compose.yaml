@@ -1,0 +1,23 @@
+name: chaosmind-history
+services:
+  history-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: investigations
+      POSTGRES_PASSWORD_FILE: /run/secrets/bootstrap
+    secrets: [bootstrap, investigator]
+    ports: ["127.0.0.1:35432:5432"]
+    volumes:
+      - history:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-history.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "investigations"]
+      interval: 2s
+      retries: 20
+secrets:
+  bootstrap:
+    file: ./secrets/bootstrap
+  investigator:
+    file: ./secrets/investigator
+volumes:
+  history:

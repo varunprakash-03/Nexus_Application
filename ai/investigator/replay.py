@@ -6,10 +6,25 @@ import os
 from pathlib import Path
 import sys
 import warnings
+from uuid import uuid4
 
 import httpx
 from investigator import Report, snapshot
 from providers import MODELS, MAX_TURNS, REPLAY_BUDGET_USD, review
+
+LAB = Path(__file__).resolve().parents[2] / "frontend/employee-portal/test-results"
+
+
+def archive_review(path, incident_id, result):
+    path = path.resolve()
+    if path.name != "result.json" or path.parent.parent != LAB or not path.parent.name.startswith("cm-lab-"):
+        return
+    receipt = {"incident_id": str(incident_id), "provenance": "replay",
+               "result": result.model_dump(mode="json")}
+    destination = path.with_name(f"review-{uuid4()}.json")
+    temporary = destination.with_suffix(".tmp")
+    temporary.write_text(json.dumps(receipt), encoding="utf-8")
+    temporary.rename(destination)
 
 
 def main():
@@ -59,6 +74,10 @@ def main():
         except ValueError:
             parser.error(f"Check the provider configuration and {key_name}.")
     print(result.model_dump_json(indent=2))
+    try:
+        archive_review(args.path, saved.incident.id, result)
+    except OSError:
+        print("Could not save the review. Keep the printed result.", file=sys.stderr)
     return 0 if result.status == "accepted" else 1
 
 
