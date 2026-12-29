@@ -1,5 +1,24 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 5.5 · Gemini Free Tier with MCP
+
+Start the history-enabled investigator and select a completed storage investigation. If it already runs on port 18087, keep it running. Use the same port below. See the setup and storage exercise further down for a fresh checkout.
+
+```powershell
+$report = Get-ChildItem frontend/employee-portal/test-results/cm-lab-*/investigation.html |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$result = Join-Path $report.DirectoryName 'result.json'
+.\investigator.ps1 -Replay $result -UseMcp -Port 18087 -Preview
+```
+
+Preview checks both local tools and sends zero Gemini requests. For live use, verify the key's project shows Free Tier in [Google AI Studio](https://aistudio.google.com/api-keys). Do not proceed if billing is enabled or uncertain. With a verified free project and fictional data, run
+
+```powershell
+.\investigator.ps1 -Replay $result -UseMcp -Port 18087 -ConfirmFreeTier
+```
+
+Gemini selects a baseline comparison or the normalized report. A second request assesses the selected evidence. The CLI asks privately for the key when needed. The flag confirms your own billing check. The software cannot verify the tier. HTTP 429 ends the run without retries or paid fallback. [Scope and safety](docs/adr/0014-gemini-mcp.md)
+
 ## Phase 5.4 · Connect an MCP client
 
 The local MCP server reads the history-enabled investigation API. It does not need a Gemini key. Use Python 3.12, uv and Docker Desktop. Start the investigator in one PowerShell terminal if it is not already running. For an existing API with history on 18087, use `-Port 18087` on the check and the corresponding client launch argument.
@@ -78,7 +97,7 @@ With Ollama running locally and `llama3.2:3b` installed, run `.\investigator.ps1
 
 Gemini 3.1 Flash-Lite is the default for saved reports. Run `.\investigator.ps1 -Replay $result -Preview` offline. Check the key's project shows **Free Tier** in [Google AI Studio](https://aistudio.google.com/api-keys). Only then run `.\investigator.ps1 -Replay $result -ConfirmFreeTier`. This confirms your check. The program cannot determine the billing tier. It reads `GEMINI_API_KEY` or prompts privately for a one-time key. Use fictional data only. Google may use free-tier submissions to improve products. A quota error stops the review.
 
-Starting the API normally still uses the mock. Paid OpenAI replay requires both `-Provider openai` and `-AllowPaid`. Never put keys in a command, chat, screenshot, report or committed file.
+Starting the API normally still uses the mock. Paid replay is disabled. Never put keys in a command, chat, screenshot, report or committed file.
 
 Read the separate review status, finding, tool sequence and token totals. Only an accepted review exits successfully. An accepted finding of `insufficient` is an abstention. [Provider limits and data flow](docs/adr/0011-model-review.md)
 

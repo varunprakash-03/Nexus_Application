@@ -14,17 +14,9 @@ WARNING = "Loki: Nexus reported a document object read failure."
 SPAN = "Tempo: Nexus returned HTTP 503 in the same trace."
 MODELS = {"gemini": "gemini-3.1-flash-lite", "openai": "gpt-4.1-mini", "ollama": "llama3.2:3b"}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODELS["gemini"] + ":generateContent"
-URLS = {"openai": "https://api.openai.com/v1/chat/completions",
-        "ollama": "http://127.0.0.1:11434/v1/chat/completions"}
+URLS = {"ollama": "http://127.0.0.1:11434/v1/chat/completions"}
 MAX_TURNS = 3
 OUTPUT_LIMIT = 256
-INPUT_USD_PER_MILLION = 0.40
-OUTPUT_USD_PER_MILLION = 1.60
-REPLAY_BUDGET_USD = 0.01
-
-
-def estimate(inputs, outputs):
-    return (inputs * INPUT_USD_PER_MILLION + outputs * OUTPUT_USD_PER_MILLION) / 1_000_000
 
 
 class Snapshot(BaseModel, extra="forbid"):
@@ -67,32 +59,41 @@ class Diagnosis(BaseModel, extra="forbid"):
     finding: Finding
 
 
+def gemini_request(client, key, report, body):
+    report.requests += 1
+    complete = report.usage_complete
+    report.usage_complete = False
+    report.http_status = None
+    response = client.post(GEMINI_URL, json=body, headers={"x-goog-api-key": key},
+                           follow_redirects=False)
+    report.http_status = response.status_code
+    response.raise_for_status()
+    data = response.json()
+    usage = data.get("usageMetadata", {})
+    inputs, total = usage.get("promptTokenCount"), usage.get("totalTokenCount")
+    if type(inputs) is int and type(total) is int and 0 <= inputs <= total:
+        report.input_tokens += inputs
+        report.output_tokens += total - inputs
+        report.usage_complete = complete
+    candidate, = data["candidates"]
+    if candidate["finishReason"] != "STOP":
+        raise ValueError("Incomplete Gemini response")
+    part, = [p for p in candidate["content"]["parts"] if not p.get("thought")]
+    return part
+
+
 def gemini_review(snapshot, client, key, report):
+    omit = {"warning", "span"} if report.tools == ["compare_baseline"] else set()
     prompt = ("Identify the affected probe only if the target changed from healthy to unavailable "
               "and both other probes remain healthy. Otherwise return insufficient. Warning and "
-              "span flags are supporting evidence only. Observations: " + snapshot.model_dump_json())
+              "span flags are supporting evidence only. Observations: " + snapshot.model_dump_json(exclude=omit))
     body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json",
                                  "responseJsonSchema": Diagnosis.model_json_schema(),
                                  "maxOutputTokens": OUTPUT_LIMIT}}
-    report.requests = 1
-    report.usage_complete = False
     try:
-        response = client.post(GEMINI_URL, json=body, headers={"x-goog-api-key": key},
-                               follow_redirects=False)
-        report.http_status = response.status_code
-        response.raise_for_status()
-        data = response.json()
-        usage = data.get("usageMetadata", {})
-        inputs, total = usage.get("promptTokenCount"), usage.get("totalTokenCount")
-        if type(inputs) is int and type(total) is int and 0 <= inputs <= total:
-            report.input_tokens = inputs
-            report.output_tokens = total - inputs
-            report.usage_complete = True
-        candidate, = data["candidates"]
-        if candidate["finishReason"] == "STOP":
-            answer, = [p["text"] for p in candidate["content"]["parts"] if not p.get("thought")]
-            report.validate_finding(Diagnosis.model_validate_json(answer).finding, snapshot)
+        answer = gemini_request(client, key, report, body)["text"]
+        report.validate_finding(Diagnosis.model_validate_json(answer).finding, snapshot)
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
         pass
     return report
@@ -120,18 +121,14 @@ POLICY = (
 
 def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_paid=False,
            confirm_free_tier=False, api_key=None) -> Review:
+    if allow_paid or provider not in ("gemini", "ollama"):
+        raise ValueError("Paid review is disabled.")
     report = Review(provider=provider, model=MODELS[provider])
     if provider == "gemini":
         key = api_key or os.getenv("GEMINI_API_KEY")
-        if not confirm_free_tier or allow_paid or not key:
+        if not confirm_free_tier or not key:
             raise ValueError("Confirm Free Tier and supply a Gemini key.")
         return gemini_review(snapshot, client, key, report)
-    headers = {}
-    if provider == "openai":
-        key = api_key or os.getenv("OPENAI_API_KEY")
-        if not allow_paid or not key:
-            raise ValueError("OpenAI requires explicit paid consent and an API key.")
-        headers["Authorization"] = "Bearer " + key
 
     available = {
         "compare_probes": {"baseline": snapshot.baseline, "current": snapshot.current},
@@ -147,16 +144,9 @@ def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_pai
                 choices.append("diagnose")
             body = {"model": report.model, "messages": messages, "temperature": 0,
                     "tools": [TOOLS[name] for name in choices], "max_completion_tokens": OUTPUT_LIMIT}
-            if provider == "openai":
-                body.update(store=False, parallel_tool_calls=False, tool_choice="required")
-                # Reserve a conservative input estimate plus output before each request.
-                reserve = len(json.dumps(body).encode()) + 512
-                if estimate(report.input_tokens + reserve,
-                            report.output_tokens + OUTPUT_LIMIT) > REPLAY_BUDGET_USD:
-                    break
             report.requests += 1
             report.usage_complete = False
-            response = client.post(URLS[provider], headers=headers, json=body, follow_redirects=False)
+            response = client.post(URLS[provider], json=body, follow_redirects=False)
             response.raise_for_status()
             data = response.json()
             usage = data["usage"]
@@ -166,8 +156,6 @@ def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_pai
             report.input_tokens += usage["prompt_tokens"]
             report.output_tokens += usage["completion_tokens"]
             report.usage_complete = True
-            if provider == "openai":
-                report.estimated_usd = estimate(report.input_tokens, report.output_tokens)
 
             call, = data["choices"][0]["message"]["tool_calls"]
             name = call["function"]["name"]

@@ -115,3 +115,7 @@ On retry, all three PostgreSQL integration tests and 18 offline regression tests
 ## Phase 5.4 · Read-only MCP tools
 
 Six local adapter tests passed. An SDK client launched the server over stdio, discovered and called all six tools against the history API on port 18087 and verified rejection of four disallowed requests. The live detector had zero active incidents. The archive returned 11 lab incidents and three investigations. A separate call verified the previously reported Gemini finding with operator provenance and only the storage probe changing. No model was called. Editor integration and autonomous Gemini tool selection remain untested. See [ADR 0013](adr/0013-mcp.md).
+
+## Phase 5.5 · Free Tier tool selection
+
+Paid replay disabled. Both simulated Gemini choices succeeded through the local MCP server and the saved storage incident. The investigator suite passed 24 tests, including mismatched evidence, unexpected arguments, missing consent and quota exhaustion. Six MCP adapter and three PostgreSQL tests passed. Preview performs local reads only. No live Gemini tool selection was performed. See [ADR 0014](adr/0014-gemini-mcp.md).

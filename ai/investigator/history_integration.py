@@ -58,7 +58,7 @@ class HistoryTests(unittest.TestCase):
         path = self.fixture()
         self.history.refresh()
         receipt = Review(provider="gemini", model="gemini-3.1-flash-lite",
-                         finding="object-storage", status="accepted")
+                         finding="object-storage", status="accepted", tools=["compare_baseline"])
         with patch("replay.LAB", self.root):
             archive_review(path, self.event.id, receipt)
         with self.client as api:
@@ -79,6 +79,7 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(report, api.get("/investigations/" + report_id).json())
             review, = report["reviews"]
             self.assertEqual(review["provenance"], "replay")
+            self.assertEqual(review["result"]["tools"], ["compare_baseline"])
             self.assertEqual(report["assessment"], "Nexus lost bucket access.")
 
     def test_resolution_is_monotonic(self):

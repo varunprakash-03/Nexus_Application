@@ -3,12 +3,12 @@ param(
     [Parameter(ParameterSetName='Tests')][switch]$Test,
     [Parameter(ParameterSetName='HistoryTests')][switch]$TestHistory,
     [Parameter(ParameterSetName='Serve')][switch]$Ollama,
-    [Parameter(ParameterSetName='Serve')][ValidateRange(1024,65535)][int]$Port = 18086,
+    [Parameter(ParameterSetName='Serve')][Parameter(ParameterSetName='Replay')][ValidateRange(1024,65535)][int]$Port = 18086,
     [Parameter(ParameterSetName='Replay',Mandatory)][string]$Replay,
-    [Parameter(ParameterSetName='Replay')][ValidateSet('gemini','openai','ollama')][string]$Provider = 'gemini',
+    [Parameter(ParameterSetName='Replay')][ValidateSet('gemini','ollama')][string]$Provider = 'gemini',
     [Parameter(ParameterSetName='Replay')][switch]$ConfirmFreeTier,
     [Parameter(ParameterSetName='Replay')][switch]$Preview,
-    [Parameter(ParameterSetName='Replay')][switch]$AllowPaid
+    [Parameter(ParameterSetName='Replay')][switch]$UseMcp
 )
 $ErrorActionPreference = 'Stop'
 if ($Replay) { $reportPath = (Resolve-Path -LiteralPath $Replay).Path }
@@ -25,7 +25,7 @@ try {
         $options = @('--provider', $Provider.ToLowerInvariant())
         if ($Preview) { $options += '--preview' }
         if ($ConfirmFreeTier) { $options += '--confirm-free-tier' }
-        if ($AllowPaid) { $options += '--allow-paid' }
+        if ($UseMcp) { $options += @('--mcp-port', $Port) }
         & .\.venv\Scripts\python.exe replay.py $reportPath @options
     } else {
         & "$PSScriptRoot/infrastructure/history/start.ps1"

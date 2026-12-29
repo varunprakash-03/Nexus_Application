@@ -38,22 +38,20 @@ class ProviderTests(unittest.TestCase):
         self.client = httpx.Client(transport=httpx.MockTransport(respond))
         self.addCleanup(self.client.close)
 
-    def test_both_protocols(self):
+    def test_local_protocol(self):
         for provider in URLS:
             self.requests.clear()
             self.replies = [invoke("check_download"), invoke("compare_probes"),
                             invoke("diagnose", {"finding": "object-storage"})]
-            result = review(CASE, provider, self.client, allow_paid=True)
+            result = review(CASE, provider, self.client)
             self.assertEqual(result.status, "accepted")
             self.assertEqual(result.finding, CASE.target)
             self.assertEqual((result.requests, result.input_tokens, result.output_tokens), (3, 300, 60))
             self.assertEqual(len(self.requests), 3)
             for request in self.requests:
                 self.assertEqual(str(request.url), URLS[provider])
-                self.assertEqual("authorization" in request.headers, provider == "openai")
+                self.assertNotIn("authorization", request.headers)
                 self.assertNotIn(b"untrusted response", request.content)
-            if provider == "openai":
-                self.assertAlmostEqual(result.estimated_usd, 0.000216)
 
     def test_gemini_requires_confirmation_and_separate_key(self):
         for options in [{"api_key": "fixture"}, {"confirm_free_tier": True},
@@ -97,7 +95,7 @@ class ProviderTests(unittest.TestCase):
                              "firstFailure": "2026-01-01T00:00:00Z", "detected": "2026-01-01T00:00:15Z"},
                 "baseline": HEALTHY, "current": FAULT, "evidence": ["private text"],
                 "limitations": [], "assessment": "private text", "next_check": "private text"}
-        with patch("sys.argv", ["replay.py", "result.json", "--provider", "openai", option]), \
+        with patch("sys.argv", ["replay.py", "result.json", "--provider", "gemini", option]), \
              patch("pathlib.Path.read_text", return_value=json.dumps({"investigation": data})), \
              patch("sys.stdout", new_callable=StringIO) as output:
             self.assertEqual(replay.main(), 0)
@@ -111,13 +109,14 @@ class ProviderTests(unittest.TestCase):
             prompt.assert_not_called()
 
     def test_one_time_key(self):
-        self.replies = [invoke("compare_probes"), invoke("diagnose", {"finding": CASE.target})]
+        self.replies = [httpx.Response(200, json={"candidates": [{"finishReason": "STOP",
+            "content": {"parts": [{"text": json.dumps({"finding": CASE.target})}]}}]})]
         with patch.dict(os.environ, {}, clear=True), patch("sys.stdin.isatty", return_value=True), \
              patch("getpass.getpass", return_value="test-token"), patch("replay.httpx.Client", return_value=self.client):
-            result = self.run_replay("--allow-paid")
+            result = self.run_replay("--confirm-free-tier")
             self.assertEqual(result["status"], "accepted")
             self.assertNotIn("test-token", str(result))
-            self.assertNotIn("OPENAI_API_KEY", os.environ)
+            self.assertNotIn("GEMINI_API_KEY", os.environ)
 
     def test_reject_unknown_repeated_or_parameterized_tools(self):
         for bad in [invoke("run_shell"), invoke("compare_probes", {"query": "secret"}),
@@ -134,11 +133,10 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(result.status, expected)
             self.assertEqual(result.finding, "insufficient")
 
-    def test_estimated_cost_guard(self):
-        self.replies = [invoke("compare_probes", tokens=24000)]
-        result = review(CASE, "openai", self.client, allow_paid=True)
-        self.assertEqual(len(self.requests), 1)
-        self.assertEqual(result.status, "unavailable")
+    def test_paid_disabled_even_with_key_and_old_flag(self):
+        with self.assertRaises(ValueError):
+            review(CASE, "openai", self.client, allow_paid=True, api_key="fixture")
+        self.assertFalse(self.requests)
 
     def test_untrusted_evidence(self):
         incident = Incident(id=uuid4(), target=CASE.target, firstFailure="2026-01-01T00:00:00Z",

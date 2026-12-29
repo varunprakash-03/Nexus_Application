@@ -85,7 +85,7 @@ def save_report(db, report_id, report):
 
 def save_review(db, review_id, report_id, provenance, result):
     if result.model != MODELS[result.provider] or not set(result.tools) <= {
-            "check_download", "compare_probes", "diagnose"}:
+            "check_download", "compare_probes", "diagnose", "compare_baseline", "get_investigation_report"}:
         raise ValueError("Unexpected provider metadata")
     db.execute("""INSERT INTO reviews (id,investigation_id,provenance,result) VALUES (%s,%s,%s,%s)
                   ON CONFLICT (id) DO NOTHING""",
