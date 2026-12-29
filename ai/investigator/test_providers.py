@@ -1,10 +1,12 @@
 import json
 import os
 import unittest
+from io import StringIO
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import httpx
+import replay
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -59,6 +61,33 @@ class ProviderTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True), self.assertRaises(ValueError):
             review(CASE, "openai", self.client, allow_paid=True)
         self.assertFalse(self.requests)
+
+    def run_replay(self, option):
+        data = {"incident": {"id": str(uuid4()), "target": CASE.target,
+                             "firstFailure": "2026-01-01T00:00:00Z", "detected": "2026-01-01T00:00:15Z"},
+                "baseline": HEALTHY, "current": FAULT, "evidence": ["private text"],
+                "limitations": [], "assessment": "private text", "next_check": "private text"}
+        with patch("sys.argv", ["replay.py", "result.json", "--provider", "openai", option]), \
+             patch("pathlib.Path.read_text", return_value=json.dumps({"investigation": data})), \
+             patch("sys.stdout", new_callable=StringIO) as output:
+            self.assertEqual(replay.main(), 0)
+            self.assertNotIn("private text", output.getvalue())
+            return json.loads(output.getvalue())
+
+    def test_preview_never_calls_provider(self):
+        with patch("replay.httpx.Client") as client, patch("getpass.getpass") as prompt:
+            self.assertEqual(self.run_replay("--preview")["evidence"]["target"], CASE.target)
+            client.assert_not_called()
+            prompt.assert_not_called()
+
+    def test_one_time_key(self):
+        self.replies = [invoke("compare_probes"), invoke("diagnose", {"finding": CASE.target})]
+        with patch.dict(os.environ, {}, clear=True), patch("sys.stdin.isatty", return_value=True), \
+             patch("getpass.getpass", return_value="test-token"), patch("replay.httpx.Client", return_value=self.client):
+            result = self.run_replay("--allow-paid")
+            self.assertEqual(result["status"], "accepted")
+            self.assertNotIn("test-token", str(result))
+            self.assertNotIn("OPENAI_API_KEY", os.environ)
 
     def test_reject_unknown_repeated_or_parameterized_tools(self):
         for bad in [invoke("run_shell"), invoke("compare_probes", {"query": "secret"}),

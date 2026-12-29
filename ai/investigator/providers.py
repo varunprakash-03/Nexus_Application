@@ -74,13 +74,13 @@ POLICY = (
 )
 
 
-def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_paid=False) -> Review:
+def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_paid=False, api_key=None) -> Review:
     report = Review(provider=provider, model=MODELS[provider])
     headers = {}
     if provider == "openai":
-        key = os.getenv("OPENAI_API_KEY")
+        key = api_key or os.getenv("OPENAI_API_KEY")
         if not allow_paid or not key:
-            raise ValueError("OpenAI requires explicit paid consent and an environment key.")
+            raise ValueError("OpenAI requires explicit paid consent and an API key.")
         headers["Authorization"] = "Bearer " + key
 
     available = {

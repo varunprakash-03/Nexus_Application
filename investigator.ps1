@@ -3,7 +3,8 @@ param(
     [Parameter(ParameterSetName='Tests')][switch]$Test,
     [Parameter(ParameterSetName='Serve')][switch]$Ollama,
     [Parameter(ParameterSetName='Replay',Mandatory)][string]$Replay,
-    [Parameter(ParameterSetName='Replay',Mandatory)][ValidateSet('openai','ollama')][string]$Provider,
+    [Parameter(ParameterSetName='Replay')][ValidateSet('openai','ollama')][string]$Provider = 'openai',
+    [Parameter(ParameterSetName='Replay')][switch]$Preview,
     [Parameter(ParameterSetName='Replay')][switch]$AllowPaid
 )
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,7 @@ try {
         & .\.venv\Scripts\python.exe -m unittest -v
     } elseif ($Replay) {
         $options = @('--provider', $Provider.ToLowerInvariant())
+        if ($Preview) { $options += '--preview' }
         if ($AllowPaid) { $options += '--allow-paid' }
         & .\.venv\Scripts\python.exe replay.py $reportPath @options
     } elseif ($Ollama) {

@@ -99,3 +99,5 @@ The local workflow uses a single pre-failure reading and fixed rules. No externa
 ## Phase 5.2 · Optional provider reviews
 
 Thirteen tests passed, including rejection of unapproved spending, unsupported diagnoses and invalid tool calls. A saved SeaweedFS incident exercised both replay adapters using simulated HTTP responses. The launcher rejected OpenAI without the paid opt-in. Ollama was unavailable on loopback. No live inference, paid call or accuracy measurement occurred. See [ADR 0011](adr/0011-model-review.md).
+
+OpenAI is now the preferred replay provider. Offline preview on a saved storage incident showed three probe comparisons and both evidence flags. All 15 tests passed, including simulated hidden key entry and preview without provider access. Live verification still needs a local key and explicit paid invocation.

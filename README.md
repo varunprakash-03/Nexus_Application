@@ -25,7 +25,7 @@ $result = Join-Path $report.DirectoryName 'result.json'
 
 With Ollama running locally and `llama3.2:3b` installed, run `.\investigator.ps1 -Replay $result -Provider ollama`. Alternatively start the API with `.\investigator.ps1 -Ollama` instead of the default launcher to include a local review of new incidents. Only one server may bind port 18086.
 
-OpenAI replay sends normalized fictional telemetry to the hosted provider and incurs API charges. Only if you intend to pay, supply `OPENAI_API_KEY` through your environment and run `.\investigator.ps1 -Replay $result -Provider openai -AllowPaid`. The conservative $0.01 estimate applies per invocation. It cannot guarantee billing. Never put a key in a command, screenshot, report or committed file.
+OpenAI is the default for explicit replay. Run `.\investigator.ps1 -Replay $result -Preview` to inspect the permitted evidence offline. To authorize a paid review of that file, run `.\investigator.ps1 -Replay $result -AllowPaid`. If `OPENAI_API_KEY` is absent, enter the key at the hidden terminal prompt. The prompt supplies it for one run only. The $0.01 estimate applies per invocation and cannot guarantee billing. Never put a key in a command, chat, screenshot, report or committed file. Starting the API normally still uses the mock.
 
 Read the separate review status, finding, tool sequence and token totals. Only an accepted review exits successfully. An accepted finding of `insufficient` is an abstention. [Provider limits and data flow](docs/adr/0011-model-review.md)
 
