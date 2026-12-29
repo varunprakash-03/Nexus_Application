@@ -16,6 +16,12 @@ blockquote{margin:0;flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere;
 label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 #answer{padding:18px;background:#e6f3ed;border-left:4px solid #126153;margin:16px 0;overflow-wrap:anywhere}
 #answer h2{font-size:18px;margin:0}#answer p{margin:8px 0}
+#leave{margin-top:28px;padding:20px;background:white;border:1px solid #dce5e0;border-radius:12px}
+#leave h2{margin:0;font-size:21px}#leave form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#leave label{min-width:0;margin:0}#leave input{display:block;width:100%}
+#leave label:last-of-type,#leave form button{grid-column:1/-1}
+#leave details{padding:12px 0;border-top:1px solid #dce5e0;overflow-wrap:anywhere}
+#leave summary{cursor:pointer;font-weight:600}#leave [hidden]{display:none}
 </style>
 <header><nav><b>Nexus</b><a href="/logout">Sign out</a></nav></header>
 <main>
@@ -31,7 +37,22 @@ label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 <form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
 <aside id="answer" aria-live="polite" hidden></aside>
 <section aria-label="Saved documents"></section>
+<section id="leave" hidden aria-labelledby="leave-title">
+<h2 id="leave-title">Leave requests during an outage</h2>
+<p id="availability"></p>
+<form id="request" hidden>
+<label>First day<input name="starts" type="date" required></label>
+<label>Last day<input name="ends" type="date" required></label>
+<label>Reason<input name="reason" required maxlength="300" autocomplete="off"></label>
+<button>Save for submission</button>
+</form>
+<p id="feedback" role="status"></p>
+<button type="button" id="reload">Refresh status</button>
+<p>Latest 30 requests. Submitted means Nexus received the request. Your manager still decides.</p>
+<div id="receipts"></div>
+</section>
 </main>
+<script src="/leave.js" defer></script>
 <script>
 const form=document.querySelector('form'), list=document.querySelector('section'), state=document.querySelector('#state')
 const contents=document.querySelector('#contents'), query=form.querySelector('input')

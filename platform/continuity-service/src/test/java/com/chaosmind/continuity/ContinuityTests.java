@@ -18,16 +18,154 @@ import static org.mockito.Mockito.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
     "spring.datasource.url=jdbc:postgresql://127.0.0.1:25432/continuity?currentSchema=continuity_tests",
     "spring.flyway.schemas=continuity_tests", "spring.flyway.default-schema=continuity_tests",
-    "sync.initial=PT1H"
+    "sync.initial=PT1H", "recovery.initial=PT1H", "CM_RECOVERY_KEY=${random.uuid}"
 })
 class ContinuityTests {
     @Autowired JdbcTemplate db;
     @Autowired TransactionTemplate transactions;
     @Autowired BackupController controller;
+    @Autowired DeferredLeave queue;
+    @Autowired tools.jackson.databind.ObjectMapper mapper;
     @LocalServerPort int port;
 
     private final UUID id = UUID.randomUUID();
     private final Instant now = Instant.now();
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void workerWaitsForReadyReceiverAndSendsOnlyLeaveFields() throws Exception {
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        var ready = new java.util.concurrent.atomic.AtomicBoolean();
+        var payload = new java.util.concurrent.atomic.AtomicReference<String>();
+        String credential = UUID.randomUUID().toString();
+        var leave = UUID.randomUUID();
+        server.createContext("/api/recovery/ready", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(ready.get() ? 204 : 503,-1);
+            }
+        });
+        server.createContext("/api/recovery/leave", exchange -> {
+            try (exchange) {
+                var headers = exchange.getRequestHeaders();
+                if (!credential.equals(headers.getFirst("X-Recovery-Key"))
+                        || !id.toString().equals(headers.getFirst("Idempotency-Key"))
+                        || !"POST".equals(exchange.getRequestMethod())) {
+                    exchange.sendResponseHeaders(403,-1);
+                    return;
+                }
+                payload.set(new String(exchange.getRequestBody().readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
+                exchange.sendResponseHeaders(201,36);
+                exchange.getResponseBody().write(leave.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            }
+        });
+        server.start();
+        try {
+            var recovery = new LeaveRecovery(db,transactions,mapper,credential) {
+                @Override URI nexus() { return URI.create("http://127.0.0.1:"+server.getAddress().getPort()); }
+            };
+            var day = java.time.LocalDate.now().plusDays(2);
+            queue.save(() -> "employee",id,new DeferredLeave.Form(day,day,"Test"));
+            recovery.poll();
+            assertEquals(1,events());
+            assertNull(payload.get());
+            ready.set(true);
+            recovery.poll();
+            assertEquals("SUBMITTED",status());
+            assertEquals(mapper.readTree("""
+                    {"starts":"%s","ends":"%s","reason":"Test"}
+                    """.formatted(day,day)),mapper.readTree(payload.get()));
+            assertEquals(2,events());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void durableQueueAndLostResponse() {
+        var day = java.time.LocalDate.now().plusDays(5);
+        var form = new DeferredLeave.Form(day,day,"Vacation");
+        java.security.Principal employee = () -> "employee";
+        var denied = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> queue.save(() -> "manager",id,form));
+        assertEquals(403,denied.getStatusCode().value());
+        assertEquals(queue.save(employee,id,form),queue.save(employee,id,form));
+        assertEquals(1,events());
+        var worker = spy(new LeaveRecovery(db,transactions,mapper,UUID.randomUUID().toString()));
+        var submitted = UUID.randomUUID();
+        doReturn(new LeaveRecovery.Result(null,"UNCONFIRMED",true),
+                new LeaveRecovery.Result(submitted,"RECEIVED",false)).when(worker).deliver(any());
+        worker.processOne();
+        worker.processOne();
+        assertEquals(2,events());
+        assertEquals("RETRY",status());
+        db.update("update deferred_leave set next_attempt=now() where id=?",id);
+        worker.processOne();
+        worker.processOne();
+        verify(worker,times(2)).deliver(argThat(row -> row.id().equals(id) && row.form().equals(form)));
+        assertEquals(3,events());
+        assertEquals("SUBMITTED",status());
+        assertEquals(submitted,db.queryForObject("select leave_id from deferred_leave where id=?",UUID.class,id));
+        var conflict = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> queue.save(employee,id,new DeferredLeave.Form(day,day,"Changed")));
+        assertEquals(409,conflict.getStatusCode().value());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void retryBudgetEndsInReview() {
+        var day = java.time.LocalDate.now().plusDays(6);
+        queue.save(() -> "employee",id,new DeferredLeave.Form(day,day,"Vacation"));
+        var worker = spy(new LeaveRecovery(db,transactions,mapper,UUID.randomUUID().toString()));
+        doReturn(new LeaveRecovery.Result(null,"UNCONFIRMED",true)).when(worker).deliver(any());
+        for(int attempt=1;attempt<=5;attempt++) {
+            db.update("update deferred_leave set next_attempt=now() where id=?",id);
+            worker.processOne();
+            if(attempt<5) assertEquals(10 << (attempt-1),db.queryForObject(
+                    "select round(extract(epoch from next_attempt-clock_timestamp())) from deferred_leave where id=?",
+                    Integer.class,id));
+        }
+        worker.processOne();
+        assertEquals("REVIEW",status());
+        assertEquals(6,events());
+        verify(worker,times(5)).deliver(any());
+    }
+
+    private int events() {
+        return db.queryForObject("select count(*) from leave_events where request_id=?",Integer.class,id);
+    }
+
+    private String status() {
+        return db.queryForObject("select status from deferred_leave where id=?",String.class,id);
+    }
+
+    @Test
+    void leaveRequiresAuthenticationAndCsrf() throws Exception {
+        assertEquals(401,get("/leave",false).statusCode());
+        assertEquals(200,get("/leave",true).statusCode());
+        URI base = URI.create("http://127.0.0.1:"+port);
+        var client = HttpClient.newBuilder().cookieHandler(new java.net.CookieManager()).build();
+        String login = client.send(HttpRequest.newBuilder(base.resolve("/login")).build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+        var field = java.util.regex.Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(login);
+        assertTrue(field.find());
+        var signIn = HttpRequest.newBuilder(base.resolve("/login"))
+                .header("Content-Type","application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("username=employee&password="+
+                        java.net.URLEncoder.encode(System.getenv("CM_EMPLOYEE_PASSWORD"),java.nio.charset.StandardCharsets.UTF_8)
+                        +"&_csrf="+field.group(1))).build();
+        assertEquals(302,client.send(signIn,HttpResponse.BodyHandlers.discarding()).statusCode());
+        URI endpoint = base.resolve("/api/backup/leave");
+        var inbox = client.send(HttpRequest.newBuilder(endpoint).header("Accept","application/json").build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,inbox.statusCode());
+        var request = HttpRequest.newBuilder(endpoint).header("Accept","application/json")
+                .header("Content-Type","application/json").header("Idempotency-Key",id.toString())
+                .POST(HttpRequest.BodyPublishers.ofString("{}"));
+        assertEquals(403,client.send(request.build(),HttpResponse.BodyHandlers.discarding()).statusCode());
+        request.header("X-CSRF-TOKEN",mapper.readTree(inbox.body()).get("token").asString());
+        assertEquals(400,client.send(request.build(),HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
     private Source.Entry entry(String visibility, long reads, int revision) {
         return new Source.Entry(id,revision,"rules.txt","employee","text/plain",now,
                 "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",3,

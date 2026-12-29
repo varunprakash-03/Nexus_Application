@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For Phase 7 read ADR 0021. Keep recovery opt-in on both launchers. Restrict replay to the demo employee and preserve primary authorization, actor-scoped idempotency and queue audit history. Use isolated test schemas and simulated receivers. Never send test requests to the live portal.
 For local answers read ADR 0020. Use ai/embeddings/setup.ps1 -Answers for approved setup only. Enable CM_TEST_ANSWERS and CM_TEST_EMBEDDINGS for model verification. Return source sentences and server citations only. Preserve abstention and search fallback.
 For hybrid search read ADR 0019. Keep embedding inference offline and optional. Use ai/embeddings/setup.ps1 for approved setup. Set CM_TEST_EMBEDDINGS=true for the local model test. Keep model files and environments out of Git.
 For Phase 6 read ADRs 0005 and 0018. Keep passage retrieval inside the authenticated continuity service. Reuse verified shared copies and enforce expiry before extraction. No external document processing. Preserve filename search and downloads.

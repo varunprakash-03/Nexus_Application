@@ -1,4 +1,4 @@
-param([switch]$Build)
+param([switch]$Build, [switch]$Recovery)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -17,6 +17,8 @@ try {
     # Keep the JVM's Windows file lock off Maven's package output.
     $runtime = 'platform/continuity-service/target/continuity-running.jar'
     Copy-Item -LiteralPath $jar -Destination $runtime
-    java -jar $runtime
+    $options = @()
+    if ($Recovery) { $options += & .\recovery-key.ps1 }
+    java -jar $runtime @options
     if ($LASTEXITCODE) { throw 'Continuity service exited with an error' }
 } finally { Pop-Location }

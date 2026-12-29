@@ -149,3 +149,9 @@ Verified the pinned MiniLM files and locked Python environment. Java 21 Maven ve
 ## Phase 6.3 · Source-checked local answers
 
 Verified the FLAN-T5 Small assets. Java 21 Maven verify passed 14 tests with both models enabled. An authenticated HTTP test returned a fictional 18-day leave sentence and checked removal on the next sync. The local model proposed an unsupported medical record for a reimbursement question. The verifier withheld the answer. Headless Chrome at 390 and 1440 pixels checked simulated supported and insufficient responses, escaped text and revision links. No live employee upload or hosted inference was used. These checks do not establish general answer accuracy. See [ADR 0020](adr/0020-local-answers.md).
+
+## Phase 7 · Deferred employee leave
+
+Added opt-in recovery, durable receipts, audit events, readiness polling, retry limits and Nexus replay protection. Java 21 Maven verify passed 17 Nexus tests with Testcontainers and 18 continuity tests with both local models. Windows locked the original portal JAR during packaging, so the successful Nexus verification used a separate copy of the source and POM under ignored target output. The launcher now runs a copy of the JAR.
+
+Tests covered authenticated CSRF enforcement, access restrictions, changed payloads, repeated delivery, retry exhaustion and a temporary HTTP receiver switching from unavailable to ready. Chrome at 390 and 1440 pixels verified unchanged form retry keys and the queue display using simulated responses. Both PowerShell launchers and the credential helper parsed successfully. The existing portal was left running. No full two-service outage drill or deployment was performed. See [ADR 0021](adr/0021-deferred-leave.md).

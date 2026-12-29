@@ -1,5 +1,16 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 7 · Deferred leave requests
+
+For the local fictional demo, use Docker Desktop, Java 21 and two PowerShell windows. If older instances are already running, exit them from their terminals before rebuilding. Recovery uses a separate local credential in ignored `secrets/leave.properties`. Both launchers must use `-Recovery`. Keep the file private.
+
+1. Run `.\continuity.ps1 -Build -Recovery`. Sign in as the demo employee at [Shared backups](http://127.0.0.1:18083/). The manager cannot queue leave.
+2. With the portal still offline, save a future leave request using fictional data. Expand **Queued** to see its ID. After an uncertain response, refresh status before trying again. An unchanged form retains its key until success or reload.
+3. Run `.\portal.ps1 -Build -Recovery` in the other window. Allow a polling interval of ten seconds after startup. Choose **Refresh status**. **Submitted to Nexus** means received for manager review. Check the request in [Nexus](http://127.0.0.1:18082/).
+4. If you see **Check with HR**, inspect the history and check Nexus before submitting again. The worker stops after five failed delivery attempts or a permanent rejection.
+
+The backup stores the leave reason in its own database. Use fictional data only. The page shows the latest 30 requests. See [ADR 0021](docs/adr/0021-deferred-leave.md) for recovery behavior and limitations.
+
 ## Phase 6.3 · Answers from saved documents
 
 On a new Windows checkout with Python 3.12 and uv, run `.\ai\embeddings\setup.ps1 -Answers` once to download and verify MiniLM and FLAN-T5 Small. Then run `.\continuity.ps1 -Build`. No Gemini key is needed.

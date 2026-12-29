@@ -12,6 +12,39 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DocumentApiTests extends IntegrationEnvironment {
+    private static final String RECOVERY = UUID.randomUUID().toString();
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void recoveryKey(org.springframework.test.context.DynamicPropertyRegistry properties) {
+        properties.add("CM_RECOVERY_KEY", () -> RECOVERY);
+    }
+
+    private HttpResponse<String> recover(UUID key, String credential, String body) throws Exception {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(url("/api/recovery/leave"))
+                .header("Content-Type","application/json").header("X-Recovery-Key",credential)
+                .header("Idempotency-Key",key.toString()).POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void recoveryIsScopedAndRetrySafe() throws Exception {
+        assertEquals(204,HttpClient.newHttpClient().send(HttpRequest.newBuilder(url("/api/recovery/ready"))
+                .build(),HttpResponse.BodyHandlers.discarding()).statusCode());
+        var key = UUID.randomUUID();
+        var day = java.time.LocalDate.now().plusDays(95000);
+        String body = """
+                {"starts":"%s","ends":"%s","reason":"Fictional holiday"}
+                """.formatted(day,day);
+        assertEquals(401,recover(key,"invalid",body).statusCode());
+        assertEquals(403,post("/api/recovery/leave","application/json",body).statusCode());
+        var first = recover(key,RECOVERY,body);
+        assertEquals(201,first.statusCode());
+        UUID.fromString(first.body());
+        assertEquals(first.body(),recover(key,RECOVERY,body).body());
+        assertEquals(409,recover(key,RECOVERY,body.replace("holiday","event")).statusCode());
+        assertEquals(409,recover(UUID.randomUUID(),RECOVERY,body).statusCode());
+        assertEquals(400,recover(UUID.randomUUID(),RECOVERY,body.replace(day.toString(),"2000-01-01")).statusCode());
+    }
     @LocalServerPort int port;
     private HttpClient client;
     private String csrf;
