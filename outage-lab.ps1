@@ -1,7 +1,8 @@
 param(
     [ValidateSet('Database','Storage','Monitoring')][string]$Scenario = 'Database',
     [switch]$Build,
-    [switch]$Telemetry
+    [switch]$Telemetry,
+    [switch]$Investigate
 )
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
@@ -31,6 +32,9 @@ try {
         if ($Scenario -ne 'Storage') { throw 'Telemetry verification requires -Scenario Storage' }
         & .\infrastructure\lab\agent.ps1
     }
-    node frontend/employee-portal/tests/database-outage.mjs $Scenario $Telemetry.IsPresent
+    if ($Investigate -and (!$Telemetry -or !(Test-Path ai/investigator/.venv/Scripts/python.exe))) {
+        throw 'Use -Scenario Storage -Telemetry -Investigate after uv sync --locked --project ai/investigator'
+    }
+    node frontend/employee-portal/tests/database-outage.mjs $Scenario $Telemetry.IsPresent $Investigate.IsPresent
     if ($LASTEXITCODE) { throw "$Scenario outage verification failed" }
 } finally { Pop-Location }

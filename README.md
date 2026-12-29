@@ -1,5 +1,18 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 5 · Read-only investigation demo
+
+Install Python 3.12 and uv. From Windows PowerShell run the tests to prepare the locked local environment. The demo also needs the outage lab prerequisites below.
+
+```powershell
+.\investigator.ps1 -Test
+.\outage-lab.ps1 -Scenario Storage -Telemetry -Investigate
+```
+
+Open `investigation.html` in the evidence folder printed at completion. Keep it beside the three screenshots and `result.json`. The lab tests the FastAPI routes in process using real disposable telemetry. The mock assessment uses rules. No model key, paid request or separate server is needed.
+
+For a separate development session, start `.\investigator.ps1`. Open [local API docs](http://127.0.0.1:18086/docs). With the detector and Prometheus running, use `GET /incidents` and send `{}` to `POST /investigations/{incident_id}` for an active UUID. An empty list is expected when healthy. The standalone service uses metrics only. Loki and Tempo remain inside the optional lab. Keep the unauthenticated service on loopback. Stop it with Ctrl+C. [Workflow, evidence limits and evaluation](docs/adr/0010-investigator.md)
+
 ## Phase 4.3 · Reproduce a monitoring, storage or database outage
 
 From Windows PowerShell at the repository root with Docker Desktop, Chrome, Java 21, portal dependencies and a continuity JAR, choose one exercise.

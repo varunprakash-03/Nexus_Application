@@ -89,3 +89,9 @@ No lab containers or networks remained. Both existing development probes stayed 
 On 2026-12-29 the isolated Monitoring exercise passed. Grafana showed Detector scrape Down and all three application cards showed No data after 4,662 ms. Prometheus still answered queries, reported one failed scrape target and returned no current probe states. Nexus and bucket health returned UP. Both authenticated downloads matched the shared fixture during the gap.
 
 After the runner restarted the detector, the scrape and three healthy cards returned in 4,986 ms. The new detector reported no incidents. The timing includes Docker commands and dashboard refreshes. Restart clears incident memory, so this result cannot establish what happened throughout the gap. See [ADR 0007](adr/0007-monitoring.md).
+
+## Phase 5.1 · Local investigation baseline
+
+On 2026-12-29 six FastAPI tests passed. Two disposable SeaweedFS exercises returned the expected mock assessment with healthy and unavailable Prometheus readings, a Loki warning and a matching Tempo 503. Both recovered. The second run saved the offline report automatically. Chrome checked the report layout and outage image link at 375 and 1280 pixels. The standalone docs and incident list returned HTTP 200.
+
+The local workflow uses a single pre-failure reading and fixed rules. No external model was called. These exercises verify telemetry integration only. Provider selection, usage controls, model tool calling and independent evaluation remain open. See [ADR 0010](adr/0010-investigator.md).

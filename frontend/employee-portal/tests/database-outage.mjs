@@ -1,10 +1,11 @@
 import { chromium, request } from "@playwright/test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
+import { saveReport } from "./investigation-report.mjs";
 
 // No caller-supplied project, database or endpoint can be targeted.
 const project = "cm-lab-" + randomUUID();
@@ -330,6 +331,25 @@ async function run() {
       return response.ok() && /"http\.response\.status_code"[^}]*503/.test(await response.text());
     }, 45000);
     result.correlatedTraceId = traceId;
+    if (process.argv[4] === "True") {
+      const cookies = await page.context().cookies(grafana);
+      const child = spawnSync(".venv/Scripts/python.exe", ["lab.py"], {
+        cwd: fileURLToPath(new URL("../../../ai/investigator/", import.meta.url)),
+        encoding: "utf8",
+        timeout: 30000,
+        input: JSON.stringify({
+          grafana, detector: endpoint("detector", 18085), incident: incident.id,
+          trace: traceId, cookie: cookies.map(c => c.name + "=" + c.value).join("; "),
+        }),
+      });
+      assert.equal(child.status, 0, "Investigator HTTP check failed");
+      const report = JSON.parse(child.stdout);
+      console.log("Evidence sources", report.evidence, report.limitations);
+      assert.equal(report.assessment, "Nexus lost bucket access.");
+      assert.ok(report.evidence.some(e => e.startsWith("Loki:")));
+      assert.ok(report.evidence.some(e => e.startsWith("Tempo:")));
+      result.investigation = report;
+    }
   }
   console.log(
     "Outage confirmed in Grafana, backup verified. Restarting lab " + victim,
@@ -359,6 +379,7 @@ async function run() {
 try {
   await run();
   writeFileSync(output + "result.json", JSON.stringify(result, null, 2));
+  if (result.investigation) saveReport(output, result);
   console.log(JSON.stringify(result, null, 2));
   console.log("Evidence:", output);
 } catch (error) {
