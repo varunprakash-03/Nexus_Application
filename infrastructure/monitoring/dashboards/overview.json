@@ -21,7 +21,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 4
       },
       "datasource": {
@@ -92,9 +92,9 @@
       "title": "Nexus health",
       "description": "No data means the scrape failed or the last check is over 20 seconds old.",
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 4
       },
       "datasource": {
@@ -175,14 +175,102 @@
       }
     },
     {
+      "id": 8,
+      "type": "stat",
+      "title": "Object storage",
+      "description": "No data means the scrape failed or the last check is over 20 seconds old.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "chaosmind-prom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "chaosmind_probe_state{target=\"object-storage\"} and on(target) (time() - chaosmind_probe_last_timestamp_seconds < 20) and on(job,instance) (up{job=\"incident-detector\"} == 1)",
+          "legendFormat": "Object storage",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Unknown",
+                  "color": "gray",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Healthy",
+                  "color": "green",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Degraded",
+                  "color": "orange",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Unavailable",
+                  "color": "red",
+                  "index": 3
+                },
+                "4": {
+                  "text": "Recovering",
+                  "color": "blue",
+                  "index": 4
+                }
+              }
+            }
+          ],
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
       "id": 3,
       "type": "stat",
       "title": "Backup sign-in",
       "description": "No data means the scrape failed or the last check is over 20 seconds old.",
       "gridPos": {
-        "x": 16,
+        "x": 18,
         "y": 0,
-        "w": 8,
+        "w": 6,
         "h": 4
       },
       "datasource": {

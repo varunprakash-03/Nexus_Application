@@ -22,7 +22,8 @@ class PortalSecurity {
     @Bean
     SecurityFilterChain portal(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/assets/**", "/api/csrf", "/actuator/health", "/error").permitAll()
+                        .requestMatchers("/", "/index.html", "/assets/**", "/api/csrf", "/actuator/health",
+                                "/api/health/storage", "/error").permitAll()
                         .requestMatchers("/api/leave/*/decision").hasRole("MANAGER")
                         .anyRequest().authenticated())
                 .requestCache(cache -> cache.disable())

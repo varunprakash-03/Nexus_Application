@@ -15,7 +15,8 @@ import static org.mockito.Mockito.*;
 
 class DetectorTests {
     private IncidentDetector detector(Probe probe, SimpleMeterRegistry metrics) {
-        return new IncidentDetector(probe, metrics, URI.create("http://nexus/health"), URI.create("http://backup/login"));
+        return new IncidentDetector(probe, metrics, URI.create("http://nexus/health"),
+                URI.create("http://backup/login"), URI.create("http://nexus/api/health/storage"));
     }
 
     @Test

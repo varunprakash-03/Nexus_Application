@@ -8,6 +8,11 @@ import assert from "node:assert/strict";
 
 // No caller-supplied project, database or endpoint can be targeted.
 const project = "cm-lab-" + randomUUID();
+const storage = process.argv[2]?.toLowerCase() === "storage";
+const telemetry = process.argv[3] === "True";
+const victim = storage ? "objects" : "primary";
+const affected = storage ? "object-storage" : "nexus-health";
+const overlay = telemetry ? ["-f", "telemetry.yaml"] : [];
 const cwd = fileURLToPath(
   new URL("../../../infrastructure/lab/", import.meta.url),
 );
@@ -29,7 +34,7 @@ for (const key of [
 function compose(...args) {
   return execFileSync(
     "docker",
-    ["compose", "-p", project, "-f", "compose.yaml", ...args],
+    ["compose", "-p", project, "-f", "compose.yaml", ...overlay, ...args],
     {
       cwd,
       env,
@@ -44,7 +49,7 @@ function endpoint(service, port) {
   assert.match(address, /^127\.0\.0\.1:\d+$/);
   return "http://" + address;
 }
-async function until(label, check, timeout = 60000) {
+async function until(label, check, timeout = telemetry ? 120000 : 60000) {
   const deadline = performance.now() + timeout;
   while (performance.now() < deadline) {
     try {
@@ -82,7 +87,7 @@ async function get(ctx, path) {
   assert.equal(r.status(), 200, path + " returned " + r.status());
   return r.json();
 }
-const result = { project };
+const result = { project, victim, telemetry };
 const elapsed = (start) => Math.round(performance.now() - start);
 let browser;
 async function run() {
@@ -101,11 +106,11 @@ async function run() {
   const detector = await api(endpoint("detector", 18085));
   const status = () => get(detector, "/api/status");
   const incidents = () => get(detector, "/api/incidents");
-  await until("both targets healthy", async () => {
+  await until("all targets healthy", async () => {
     const res = await detector.get("/api/status");
     if (!res.ok()) return false;
     const targets = await res.json();
-    return targets.length === 2 && targets.every((t) => t.state === "HEALTHY");
+    return targets.length === 3 && targets.every((t) => t.state === "HEALTHY");
   });
   assert.equal((await incidents()).length, 0);
   const csrf = async () => ({
@@ -174,7 +179,8 @@ async function run() {
         const visible = await page.locator("body").innerText();
         const cards = visible.split("Service state history")[0];
         return (
-          cards.includes("Nexus health\n" + state) &&
+          cards.includes("Nexus health\n" + (storage ? "Healthy" : state)) &&
+          cards.includes("Object storage\n" + (storage ? state : "Healthy")) &&
           cards.includes("Backup sign-in\nHealthy")
         );
       },
@@ -197,30 +203,40 @@ async function run() {
   };
   await dashboards("Healthy", "baseline");
   console.log(
-    "Both targets healthy, shared copy verified. Stopping lab primary only.",
+    "All targets healthy, shared copy verified. Stopping lab " + victim,
   );
   const stop = performance.now();
-  compose("stop", "-t", "10", "primary");
+  compose("stop", "-t", "10", victim);
   const health = await nexus.get("/actuator/health");
   result.primaryHttp = health.status();
-  assert.equal(health.status(), 503);
+  assert.equal(health.status(), storage ? 200 : 503);
+  result.bucketHttp = (await nexus.get("/api/health/storage")).status();
+  assert.equal(result.bucketHttp, storage ? 503 : 200);
+  if (storage) {
+    const metadata = await get(nexus, "/api/documents/" + shared.id);
+    assert.equal(metadata.id, shared.id);
+    assert.equal((await get(nexus, "/api/me")).username, "employee");
+    result.metadataAndProfileAvailable = true;
+  }
+  const traceId = randomUUID().replaceAll("-", "");
+  const parent = randomUUID().replaceAll("-", "").slice(0, 16);
   result.primaryDownloadHttp = (
-    await nexus.get("/api/documents/" + shared.id + "/download")
+    await nexus.get("/api/documents/" + shared.id + "/download", {
+      timeout: 20000,
+      headers: telemetry ? { traceparent: `00-${traceId}-${parent}-01` } : {},
+    })
   ).status();
   assert.equal(result.primaryDownloadHttp, 503);
-  const incident = await until("primary incident", async () => {
+  const incident = await until(affected + " incident", async () => {
     const targets = await status();
-    assert.equal(
-      targets.find((t) => t.target === "backup-login").state,
-      "HEALTHY",
-    );
-    return targets.find((t) => t.target === "nexus-health").active;
+    assert.ok(targets.filter(t => t.target !== affected).every(t => t.state === "HEALTHY"));
+    return targets.find((t) => t.target === affected).active;
   });
   result.detectionMs = elapsed(stop);
   result.incidentId = incident.id;
-  const stale = await until("source unavailable", async () => {
+  const stale = await until("snapshot state", async () => {
     const s = await snapshot();
-    return s.status === "SOURCE_UNAVAILABLE" && s;
+    return s.status === (storage ? "SYNCED" : "SOURCE_UNAVAILABLE") && s;
   });
   assert.equal(stale.expired, false);
   assert.deepEqual(
@@ -236,11 +252,28 @@ async function run() {
   result.privateHttp = (await backup.get(download(restricted.id))).status();
   assert.equal(result.privateHttp, 404);
   await dashboards("Unavailable", "outage");
+  if (telemetry) {
+    const proxy = grafana + "/api/datasources/proxy/uid/";
+    const query = `{service_name="nexus"} |= "Document object read failed" | trace_id="${traceId}"`;
+    await until("correlated Loki log", async () => {
+      const response = await page.request.get(proxy + "loki/loki/api/v1/query_range", {
+        params: { query },
+      });
+      return response.ok() && (await response.json()).data.result.length > 0;
+    }, 45000);
+    await until("Tempo trace with HTTP 503", async () => {
+      const response = await page.request.get(proxy + "tempo/api/traces/" + traceId, {
+        headers: { Accept: "application/json" },
+      });
+      return response.ok() && /"http\.response\.status_code"[^}]*503/.test(await response.text());
+    }, 45000);
+    result.correlatedTraceId = traceId;
+  }
   console.log(
-    "Outage confirmed in Grafana, backup verified. Restarting lab primary.",
+    "Outage confirmed in Grafana, backup verified. Restarting lab " + victim,
   );
   const restart = performance.now();
-  compose("start", "primary");
+  compose("start", victim);
   await until("original incident resolved", async () => {
     const events = await incidents();
     assert.equal(events.length, 1);

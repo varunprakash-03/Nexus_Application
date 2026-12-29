@@ -45,7 +45,7 @@ services:
       SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT: "1000"
       STORAGE_ENDPOINT: http://objects:8333
     volumes:
-      - ../../services/document-service/document-service/target/document-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+      - ./target/document-service.jar:/app.jar:ro
     ports: ["127.0.0.1::18080"]
   backup:
     <<: *java
@@ -66,9 +66,10 @@ services:
     environment:
       SERVER_ADDRESS: 0.0.0.0
       PROBE_NEXUS: http://nexus:18080/actuator/health
+      PROBE_STORAGE: http://nexus:18080/api/health/storage
       PROBE_BACKUP: http://backup:18083/login
     volumes:
-      - ../../platform/incident-detector/target/incident-detector-0.0.1-SNAPSHOT.jar:/app.jar:ro
+      - ./target/incident-detector.jar:/app.jar:ro
     ports: ["127.0.0.1::18085"]
   prometheus:
     image: prom/prometheus:v3.17.0

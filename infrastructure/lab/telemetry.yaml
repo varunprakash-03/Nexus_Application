@@ -1,0 +1,43 @@
+x-otel: &otel
+  JAVA_TOOL_OPTIONS: -javaagent:/otel.jar
+  OTEL_METRICS_EXPORTER: none
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://loki:3100/otlp/v1/logs
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_BSP_SCHEDULE_DELAY: "1000"
+  OTEL_BLRP_SCHEDULE_DELAY: "1000"
+  OTEL_INSTRUMENTATION_LOGBACK_APPENDER_ENABLED: "true"
+x-agent: &agent
+  - ./target/opentelemetry-javaagent-2.34.0.jar:/otel.jar:ro
+services:
+  loki:
+    image: grafana/loki:3.7.11
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+  nexus:
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: nexus
+    volumes: *agent
+  backup:
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: continuity
+    volumes: *agent
+  detector:
+    environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: incident-detector
+    volumes: *agent
+  grafana:
+    depends_on: [loki, tempo]
+    volumes: !override
+      - ../monitoring/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../monitoring/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./sources.yml:/etc/grafana/provisioning/datasources/telemetry.yml:ro
+      - ../monitoring/dashboards:/etc/chaosmind:ro

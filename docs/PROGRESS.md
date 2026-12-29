@@ -69,3 +69,17 @@ Four detector tests and three isolated outage runs passed on Windows Docker Desk
 | PowerShell launcher | 13565 | 49 | 31609 | 503 |
 
 Every run confirmed a single resolved Nexus incident, a matching shared file, private download 404, a healthy backup login and resumed synchronization. The expanded assertions also wait for Grafana's incident timeline. No lab containers or named lab networks remained, and both development probes stayed healthy at final verification. The cause of the recovery-time variation is unmeasured. Test object storage loss next.
+
+## Phase 4.2 · Storage availability and correlated telemetry
+
+On 2026-12-29 the wrapper verified 16 Document Service tests and four detector tests with zero skips. All three isolated lab runs passed. Measurements include Docker and polling time.
+
+| Scenario | Detection (ms) | Backup download (ms) | Recovery (ms) | Actuator / storage HTTP |
+|---|---:|---:|---:|---|
+| SeaweedFS | 17897 | 49 | 25329 | 200 / 503 |
+| SeaweedFS with telemetry | 18372 | 52 | 25646 | 200 / 503 |
+| PostgreSQL regression | 13650 | 54 | 20752 | 503 / 200 |
+
+Each run verified one resolved incident, primary download 503 during the outage, a byte-matched shared backup, private 404 and successful primary download after recovery. Profile and document metadata stayed available during storage loss. The Grafana API returned a matching Loki warning and HTTP 503 Tempo trace for the same request. The Explore links were not manually tested. See [ADR 0009](adr/0009-storage-observability.md).
+
+No lab containers or networks remained. Both existing development probes stayed healthy on the older builds. Next test detector scrape loss in isolation.

@@ -1,22 +1,24 @@
 # ChaosMind · Nexus employee portal
 
-## Phase 4.1 · Reproduce a primary database outage
+## Phase 4.2 · Reproduce a storage or database outage
 
-From the repository root on Windows with Docker Desktop running, Chrome installed, portal npm dependencies and all three current JARs built, run
+From Windows PowerShell at the repository root with Docker Desktop, Chrome, Java 21, portal dependencies and a continuity JAR, choose one exercise.
 
 ```powershell
-.\outage-lab.ps1
+.\outage-lab.ps1 -Scenario Database
+.\outage-lab.ps1 -Scenario Storage
+.\outage-lab.ps1 -Scenario Storage -Telemetry
 ```
 
 The lab creates eight temporary containers with their own network, disposable storage, random loopback ports and generated credentials. It requires enough memory to run three Java services, two PostgreSQL instances, SeaweedFS, Prometheus and Grafana together. The ordinary development stack can keep running. The lab does not depend on it.
 
-For a fresh checkout, install the portal dependencies and build the three JARs first. Use a clean workspace if a running JVM has locked a build artifact. The lab calls the Nexus API directly so React assets are optional for this exercise.
+Telemetry adds two internal containers, Loki and Tempo, and a checksum-verified OpenTelemetry Java agent. Use a recent Docker Compose with `!override` support. The runner queries both sources through Grafana for the same failed request. It saves the trace ID as evidence. Logs and traces disappear with the lab. [Storage exercise and correlation](docs/adr/0009-storage-observability.md)
+
+For a fresh checkout, prepare the dependencies below. The launcher runs Maven verify on separate copies of the Document Service and detector when their lab JARs are missing. Pass `-Build` after source changes. Build copies remain under the ignored `infrastructure/lab/target` directory. React assets are optional.
 
 ```powershell
 npm.cmd ci --prefix frontend/employee-portal
 Push-Location services/document-service/document-service
-.\mvnw.cmd -B -ntp verify
-.\mvnw.cmd -B -ntp -f ../../../platform/incident-detector/pom.xml verify
 .\mvnw.cmd -B -ntp -f ../../../platform/continuity-service/pom.xml -DskipTests package
 Pop-Location
 ```
@@ -27,7 +29,7 @@ After the run, open the printed folder under `frontend/employee-portal/test-resu
 
 ## Phase 4 · Local Grafana dashboard
 
-Run the detector below with its latest build. With Docker Desktop running, start the independent monitoring stack from the repository root in PowerShell.
+Use the latest builds of Nexus and the detector for the storage panel. Restart them in their own terminals with `.\portal.ps1 -Build` and `.\detector.ps1 -Build` after stopping the previous processes. With Docker Desktop running, start the independent monitoring stack from the repository root in PowerShell.
 
 ```powershell
 .\monitoring.ps1
@@ -35,8 +37,8 @@ Run the detector below with its latest build. With Docker Desktop running, start
 
 1. Open [Prometheus targets](http://127.0.0.1:19090/targets). Check that incident-detector is UP. Docker Desktop must route host.docker.internal to the local Java process on 18085. A working browser endpoint alone does not establish container connectivity.
 2. Open [Grafana](http://127.0.0.1:13000/d/chaosmind/overview). Use admin and the initial password in the ignored file `infrastructure/monitoring/secrets/grafana_admin`. Keep that file private. Grafana stores accounts on its own volume.
-3. Check both state panels and wait a minute for rate graphs. A red detector scrape means Prometheus cannot collect metrics. A blank target panel means the sample is missing or older than 20 seconds. Only fresh observations contribute to service and incident timelines.
-4. For a local loss-of-monitoring exercise, stop only the detector in its terminal using Ctrl+C. Expect the scrape panel to turn red and both service panels to lose their samples. Restart with `.\detector.ps1`. Prometheus history survives Java restarts. In-memory incident IDs do not.
+3. Check all three state panels and wait a minute for rate graphs. A red detector scrape means Prometheus cannot collect metrics. A blank target panel means the sample is missing or older than 20 seconds. Only fresh observations contribute to service and incident timelines.
+4. Prometheus history survives detector restarts. In-memory incident IDs do not. Keep outage exercises in the disposable lab.
 
 Stop monitoring with `docker compose -f infrastructure/monitoring/compose.yaml stop`. This leaves application stores alone. [Dashboard design and limitations](docs/adr/0007-monitoring.md)
 
@@ -44,9 +46,9 @@ Stop monitoring with `docker compose -f infrastructure/monitoring/compose.yaml s
 
 With Nexus and the backup service running, use a separate PowerShell window at the project root. Run `.\detector.ps1 -Build` to build, test and launch, or `.\detector.ps1` to reuse the JAR. Ctrl+C stops only the detector in that terminal.
 
-- [Current signals](http://127.0.0.1:18085/api/status) show the Nexus Actuator health result and the backup sign-in page check independently.
+- [Current signals](http://127.0.0.1:18085/api/status) show Nexus Actuator health, bucket access through Nexus and the backup sign-in page independently.
 - [Incidents](http://127.0.0.1:18085/api/incidents) lists open incidents followed by up to 100 resolved incidents in memory. A restart clears them.
-- [Prometheus exposition](http://127.0.0.1:18085/actuator/prometheus) exposes probe timings by signal, active flags and incident counts. No scraper or dashboard is installed yet.
+- [Prometheus exposition](http://127.0.0.1:18085/actuator/prometheus) exposes probe timings by signal, active flags and incident counts.
 
 The detector is local, unauthenticated and read-only. Never expose port 18085 externally. The sign-in probe cannot verify backup freshness or file integrity. See [detection rules](docs/adr/0006-detection.md).
 

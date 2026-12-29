@@ -1,10 +1,13 @@
+param(
+    [ValidateSet('Database','Storage')][string]$Scenario = 'Database',
+    [switch]$Build,
+    [switch]$Telemetry
+)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $required = @(
-        'services/document-service/document-service/target/document-service-0.0.1-SNAPSHOT.jar',
         'platform/continuity-service/target/continuity-service-0.0.1-SNAPSHOT.jar',
-        'platform/incident-detector/target/incident-detector-0.0.1-SNAPSHOT.jar',
         'frontend/employee-portal/node_modules/@playwright/test/package.json'
     )
     foreach ($file in $required) {
@@ -20,6 +23,14 @@ try {
     if ($LASTEXITCODE -ne 0 -or $engine -ne 'linux') {
         throw 'Start Docker Desktop with Linux containers.'
     }
-    node frontend/employee-portal/tests/database-outage.mjs
-    if ($LASTEXITCODE) { throw 'Database outage verification failed' }
+    if ($Build -or !(Test-Path infrastructure/lab/target/document-service.jar) -or
+            !(Test-Path infrastructure/lab/target/incident-detector.jar)) {
+        & .\infrastructure\lab\build.ps1
+    }
+    if ($Telemetry) {
+        if ($Scenario -ne 'Storage') { throw 'Telemetry verification requires -Scenario Storage' }
+        & .\infrastructure\lab\agent.ps1
+    }
+    node frontend/employee-portal/tests/database-outage.mjs $Scenario $Telemetry.IsPresent
+    if ($LASTEXITCODE) { throw "$Scenario outage verification failed" }
 } finally { Pop-Location }

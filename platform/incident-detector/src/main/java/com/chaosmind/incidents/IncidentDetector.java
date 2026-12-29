@@ -14,21 +14,25 @@ import org.springframework.web.bind.annotation.*;
 class IncidentDetector {
     private static final Logger log = LoggerFactory.getLogger(IncidentDetector.class);
     private final Monitor nexus = new Monitor("nexus-health");
+    private final Monitor storage = new Monitor("object-storage");
     private final Monitor backup = new Monitor("backup-login");
     private final Deque<Monitor.Incident> resolved = new ArrayDeque<>();
     private final Probe probe;
     private final MeterRegistry metrics;
     private final URI nexusHealth;
     private final URI backupLogin;
+    private final URI storageHealth;
 
     IncidentDetector(Probe probe, MeterRegistry metrics,
             @Value("${probe.nexus:http://127.0.0.1:18082/actuator/health}") URI nexusHealth,
-            @Value("${probe.backup:http://127.0.0.1:18083/login}") URI backupLogin) {
+            @Value("${probe.backup:http://127.0.0.1:18083/login}") URI backupLogin,
+            @Value("${probe.storage:http://127.0.0.1:18082/api/health/storage}") URI storageHealth) {
+        this.storageHealth = storageHealth;
         this.nexusHealth = nexusHealth;
         this.backupLogin = backupLogin;
         this.probe = probe;
         this.metrics = metrics;
-        for (Monitor monitor : List.of(nexus, backup)) {
+        for (Monitor monitor : List.of(nexus, storage, backup)) {
             String name = monitor.status().target();
             Gauge.builder("chaosmind.incident.active", monitor, m -> m.status().active() == null ? 0 : 1)
                     .tag("target", name).register(metrics);
@@ -50,6 +54,11 @@ class IncidentDetector {
     @Scheduled(fixedDelayString = "PT5S")
     void checkNexus() throws InterruptedException {
         sample(nexus, nexusHealth, true);
+    }
+
+    @Scheduled(fixedDelayString = "PT5S")
+    void checkStorage() throws InterruptedException {
+        sample(storage, storageHealth, true);
     }
 
     @Scheduled(fixedDelayString = "PT5S")
@@ -80,7 +89,7 @@ class IncidentDetector {
 
     @GetMapping("/status")
     synchronized List<Monitor.Status> status() {
-        return List.of(nexus.status(), backup.status());
+        return List.of(nexus.status(), storage.status(), backup.status());
     }
 
     @GetMapping("/incidents")

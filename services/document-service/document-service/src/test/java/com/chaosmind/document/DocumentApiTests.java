@@ -69,6 +69,10 @@ class DocumentApiTests extends IntegrationEnvironment {
     @Test
     void requiresSessionAndCsrfToken() throws Exception {
         var anonymous = HttpClient.newHttpClient();
+        var bucket = anonymous.send(HttpRequest.newBuilder(url("/api/health/storage")).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, bucket.statusCode());
+        assertEquals("{\"status\":\"UP\"}", bucket.body());
         assertEquals(401, anonymous.send(HttpRequest.newBuilder(url("")).build(),
                 HttpResponse.BodyHandlers.discarding()).statusCode());
         var unsafe = HttpRequest.newBuilder(url("/api/leave")).header("Content-Type","application/json")
