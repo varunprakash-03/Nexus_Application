@@ -111,3 +111,7 @@ The operator reported a successful Gemini review of the storage incident using 9
 The initial PostgreSQL import and the new API startup each showed 13 incidents and three investigations. HTTP checks on 18087 showed 11 lab incidents, two resolved development incidents and zero active incidents. The storage investigation linked to the operator review. The existing API on 18086 remained available.
 
 On retry, all three PostgreSQL integration tests and 18 offline regression tests passed. Temporary tables covered repeat imports across API sessions, review linkage, rollback on invalid input and preserving resolution when older events arrive. The database container was not restarted.
+
+## Phase 5.4 · Read-only MCP tools
+
+Six local adapter tests passed. An SDK client launched the server over stdio, discovered and called all six tools against the history API on port 18087 and verified rejection of four disallowed requests. The live detector had zero active incidents. The archive returned 11 lab incidents and three investigations. A separate call verified the previously reported Gemini finding with operator provenance and only the storage probe changing. No model was called. Editor integration and autonomous Gemini tool selection remain untested. See [ADR 0013](adr/0013-mcp.md).

@@ -1,5 +1,42 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 5.4 · Connect an MCP client
+
+The local MCP server reads the history-enabled investigation API. It does not need a Gemini key. Use Python 3.12, uv and Docker Desktop. Start the investigator in one PowerShell terminal if it is not already running. For an existing API with history on 18087, use `-Port 18087` on the check and the corresponding client launch argument.
+
+```powershell
+.\investigator.ps1
+```
+
+In a second terminal run the adapter tests and protocol check. The check needs a running detector and at least one saved investigation from the storage exercise below.
+
+```powershell
+.\mcp.ps1 -Test
+.\mcp.ps1 -Check
+```
+
+The launcher prepares a separate locked environment. In a trusted MCP client add a local **stdio** server named `chaosmind`. Use the absolute executable and arguments printed by these PowerShell expressions from the repository root. Replace the final port if necessary.
+
+```powershell
+(Resolve-Path ai/mcp-server/.venv/Scripts/python.exe).Path
+(Resolve-Path ai/mcp-server/server.py).Path
+'--port'
+'18086'
+```
+
+The first line is the command. The remaining three lines are separate arguments. The client starts and stops the process. Running `.\mcp.ps1` directly waits for protocol input. No additional network port opens. Only connect clients approved to see this fictional history.
+
+| Tool | Example input |
+|---|---|
+| `get_active_incidents` | `{}` |
+| `get_incident_history` | `{"origin":"lab","target":"object-storage","limit":5}` |
+| `get_incident_details` | `{"incident_id":"<incident UUID>"}` |
+| `get_investigation_history` | `{"incident_id":"<incident UUID>"}` |
+| `get_investigation_report` | `{"investigation_id":"<investigation UUID>"}` |
+| `compare_baseline` | `{"investigation_id":"<investigation UUID>"}` |
+
+Try asking your client to find the most recent archived storage incident with a report, compare its probes and identify any prior provider review. Use history for resolved lab incidents. No tool starts a model request or changes application state. [MCP design and limits](docs/adr/0013-mcp.md)
+
 ## Phase 5 · Read-only investigation demo
 
 Install Python 3.12 and uv. From Windows PowerShell run the tests to prepare the locked local environment. The demo also needs the outage lab prerequisites below.

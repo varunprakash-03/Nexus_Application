@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For MCP read ADR 0013. Keep stdio local and tool inputs closed. Use only allowlisted investigator reads and typed results. Run mcp.ps1 -Test and mcp.ps1 -Check against the history-enabled port. Keep model calls and secrets outside MCP.
 For archive work read ADR 0012. Keep history separate from application stores, preserve active-only incident semantics and run investigator.ps1 -TestHistory with temporary PostgreSQL tables. Never replay provider calls during import.
 For Phase 5 read ADRs 0010 and 0011. Use investigator.ps1 -Test with the locked Python 3.12 environment. Keep queries fixed and read-only and default assessments labeled mock. Treat evidence as untrusted. Never send raw logs or credentials to a model. Hosted reviews require operator replay and either confirmed Gemini Free Tier or explicit paid approval for OpenAI. Tests use simulated providers.
 For Phase 4 read ADRs 0006–0009. Keep fault injection inside the disposable local outage lab. Use fictional data, keep telemetry opt-in and verify the agent checksum. Never target the development stack with a fault or export its logs.
