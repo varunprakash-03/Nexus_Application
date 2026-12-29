@@ -1,5 +1,11 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 5.8 · Offline diagnosis evaluation
+
+Run `.\investigator.ps1 -Evaluate` from the repository root with Python 3.12 and uv. Run `.\investigator.ps1 -Test` for the investigator test suite. No API key, Docker or running services are needed for evaluation.
+
+The JSON separates synthetic rule checks, saved lab investigations and historical Gemini reviews. A clean checkout has zero archived observations. Compare `rules_correct` with `with_report` and Gemini `correct` with `attempts`. Check `distinct_incidents` before drawing conclusions from repeated reviews. See [ADR 0017](docs/adr/0017-diagnosis-evaluation.md).
+
 ## Phase 5.7 · Operations dashboard
 
 Use Windows PowerShell, Docker Desktop, Python 3.12, uv, Node.js and npm. In one terminal run `.\investigator.ps1 -Port 18087` if the history service is not already running. In another run `.\dashboard.ps1 -Build` and open [ChaosMind](http://127.0.0.1:18088). Use `.\dashboard.ps1` to reuse the built assets and Ctrl+C in its terminal to stop the UI. The employee portal runs separately.

@@ -1,5 +1,6 @@
 [CmdletBinding(DefaultParameterSetName='Serve')]
 param(
+    [Parameter(ParameterSetName='Evaluation',Mandatory)][switch]$Evaluate,
     [Parameter(ParameterSetName='Tests')][switch]$Test,
     [Parameter(ParameterSetName='HistoryTests')][switch]$TestHistory,
     [Parameter(ParameterSetName='Applications',Mandatory)][ValidateSet('register','pause','resume')][string]$Action,
@@ -20,7 +21,9 @@ Push-Location (Join-Path $PSScriptRoot 'ai/investigator')
 try {
     & uv sync --locked --no-python-downloads
     if ($LASTEXITCODE) { throw 'Install Python 3.12 and check the project lockfile.' }
-    if ($Test) {
+    if ($Evaluate) {
+        & .\.venv\Scripts\python.exe evaluate.py
+    } elseif ($Test) {
         & .\.venv\Scripts\python.exe -m unittest -v
     } elseif ($TestHistory) {
         & "$PSScriptRoot/infrastructure/history/start.ps1"

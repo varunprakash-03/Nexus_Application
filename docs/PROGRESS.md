@@ -131,3 +131,9 @@ A temporary fictional orders service exercised 200, 503, redirect, recovery, pau
 ## Phase 5.7 · Operations dashboard
 
 React and TypeScript built successfully. Vite warned about Lucide's use client directives. Chrome at 1440 and 390 pixels verified archive filters, navigation, evidence, AI activity and totals of 13 incidents, three investigations and 300 recorded tokens from two reviews. A mocked second app exercised switching, pause, resume and the stale-data guard. All 30 investigator tests passed, including three dashboard API tests. The live detector supplied two probes and no storage reading. No model was called. See [ADR 0016](adr/0016-dashboard.md).
+
+## Phase 5.8 · Offline diagnosis evaluation
+
+All 34 investigator tests passed. The rules matched 13/13 synthetic labels, including ten abstentions. Echoing the alarm matched 3/13. Eight local outages had independent labels. Three had saved investigations, all storage, and the rules matched all three. Three older runs lacked labels. One detector control recorded no incident.
+
+Both archived Gemini reviews matched the same storage incident. One operator receipt and one replay recorded three requests and 300 tokens combined. Evaluation sent zero model requests. General model accuracy, root cause accuracy, latency and billing remain unmeasured. See [ADR 0017](adr/0017-diagnosis-evaluation.md).
