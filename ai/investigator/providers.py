@@ -12,7 +12,8 @@ Reading = Literal["unknown", "healthy", "degraded", "unavailable", "recovering"]
 Finding = Literal["object-storage", "nexus-health", "backup-login", "insufficient"]
 WARNING = "Loki: Nexus reported a document object read failure."
 SPAN = "Tempo: Nexus returned HTTP 503 in the same trace."
-MODELS = {"openai": "gpt-4.1-mini", "ollama": "llama3.2:3b"}
+MODELS = {"gemini": "gemini-3.1-flash-lite", "openai": "gpt-4.1-mini", "ollama": "llama3.2:3b"}
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODELS["gemini"] + ":generateContent"
 URLS = {"openai": "https://api.openai.com/v1/chat/completions",
         "ollama": "http://127.0.0.1:11434/v1/chat/completions"}
 MAX_TURNS = 3
@@ -42,7 +43,7 @@ class Snapshot(BaseModel, extra="forbid"):
 
 
 class Review(BaseModel):
-    provider: Literal["ollama", "openai"]
+    provider: Literal["ollama", "openai", "gemini"]
     model: str
     status: Literal["accepted", "unsupported", "unavailable"] = "unavailable"
     finding: Finding = "insufficient"
@@ -52,6 +53,49 @@ class Review(BaseModel):
     output_tokens: int = 0
     usage_complete: bool = True
     estimated_usd: float | None = None
+    http_status: int | None = None
+
+    def validate_finding(self, finding, snapshot):
+        if finding in ("insufficient", snapshot.supported()):
+            self.finding = finding
+            self.status = "accepted"
+        else:
+            self.status = "unsupported"
+
+
+class Diagnosis(BaseModel, extra="forbid"):
+    finding: Finding
+
+
+def gemini_review(snapshot, client, key, report):
+    prompt = ("Identify the affected probe only if the target changed from healthy to unavailable "
+              "and both other probes remain healthy. Otherwise return insufficient. Warning and "
+              "span flags are supporting evidence only. Observations: " + snapshot.model_dump_json())
+    body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json",
+                                 "responseJsonSchema": Diagnosis.model_json_schema(),
+                                 "maxOutputTokens": OUTPUT_LIMIT}}
+    report.requests = 1
+    report.usage_complete = False
+    try:
+        response = client.post(GEMINI_URL, json=body, headers={"x-goog-api-key": key},
+                               follow_redirects=False)
+        report.http_status = response.status_code
+        response.raise_for_status()
+        data = response.json()
+        usage = data.get("usageMetadata", {})
+        inputs, total = usage.get("promptTokenCount"), usage.get("totalTokenCount")
+        if type(inputs) is int and type(total) is int and 0 <= inputs <= total:
+            report.input_tokens = inputs
+            report.output_tokens = total - inputs
+            report.usage_complete = True
+        candidate, = data["candidates"]
+        if candidate["finishReason"] == "STOP":
+            answer, = [p["text"] for p in candidate["content"]["parts"] if not p.get("thought")]
+            report.validate_finding(Diagnosis.model_validate_json(answer).finding, snapshot)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return report
 
 
 def tool(name, description, properties=None):
@@ -74,8 +118,14 @@ POLICY = (
 )
 
 
-def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_paid=False, api_key=None) -> Review:
+def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_paid=False,
+           confirm_free_tier=False, api_key=None) -> Review:
     report = Review(provider=provider, model=MODELS[provider])
+    if provider == "gemini":
+        key = api_key or os.getenv("GEMINI_API_KEY")
+        if not confirm_free_tier or allow_paid or not key:
+            raise ValueError("Confirm Free Tier and supply a Gemini key.")
+        return gemini_review(snapshot, client, key, report)
     headers = {}
     if provider == "openai":
         key = api_key or os.getenv("OPENAI_API_KEY")
@@ -129,11 +179,7 @@ def review(snapshot: Snapshot, provider: str, client: httpx.Client, *, allow_pai
                 if set(arguments) != {"finding"} or finding not in get_args(Finding):
                     break
                 report.tools.append(name)
-                if finding in ("insufficient", snapshot.supported()):
-                    report.finding = finding
-                    report.status = "accepted"
-                else:
-                    report.status = "unsupported"
+                report.validate_finding(finding, snapshot)
                 break
             if arguments != {} or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", call["id"]):
                 break

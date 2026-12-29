@@ -25,7 +25,9 @@ $result = Join-Path $report.DirectoryName 'result.json'
 
 With Ollama running locally and `llama3.2:3b` installed, run `.\investigator.ps1 -Replay $result -Provider ollama`. Alternatively start the API with `.\investigator.ps1 -Ollama` instead of the default launcher to include a local review of new incidents. Only one server may bind port 18086.
 
-OpenAI is the default for explicit replay. Run `.\investigator.ps1 -Replay $result -Preview` to inspect the permitted evidence offline. To authorize a paid review of that file, run `.\investigator.ps1 -Replay $result -AllowPaid`. If `OPENAI_API_KEY` is absent, enter the key at the hidden terminal prompt. The prompt supplies it for one run only. The $0.01 estimate applies per invocation and cannot guarantee billing. Never put a key in a command, chat, screenshot, report or committed file. Starting the API normally still uses the mock.
+Gemini 3.1 Flash-Lite is the default for saved reports. Run `.\investigator.ps1 -Replay $result -Preview` offline. Check the key's project shows **Free Tier** in [Google AI Studio](https://aistudio.google.com/api-keys). Only then run `.\investigator.ps1 -Replay $result -ConfirmFreeTier`. This confirms your check. The program cannot determine the billing tier. It reads `GEMINI_API_KEY` or prompts privately for a one-time key. Use fictional data only. Google may use free-tier submissions to improve products. A quota error stops the review.
+
+Starting the API normally still uses the mock. Paid OpenAI replay requires both `-Provider openai` and `-AllowPaid`. Never put keys in a command, chat, screenshot, report or committed file.
 
 Read the separate review status, finding, tool sequence and token totals. Only an accepted review exits successfully. An accepted finding of `insufficient` is an abstention. [Provider limits and data flow](docs/adr/0011-model-review.md)
 

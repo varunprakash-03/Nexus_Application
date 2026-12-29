@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from investigator import Incident, create_app, snapshot
-from providers import Snapshot, URLS, review
+from providers import GEMINI_URL, Snapshot, URLS, review
 
 HEALTHY = {"nexus-health": "healthy", "backup-login": "healthy", "object-storage": "healthy"}
 FAULT = {**HEALTHY, "object-storage": "unavailable"}
@@ -54,6 +54,36 @@ class ProviderTests(unittest.TestCase):
                 self.assertNotIn(b"untrusted response", request.content)
             if provider == "openai":
                 self.assertAlmostEqual(result.estimated_usd, 0.000216)
+
+    def test_gemini_requires_confirmation_and_separate_key(self):
+        for options in [{"api_key": "fixture"}, {"confirm_free_tier": True},
+                        {"confirm_free_tier": True, "api_key": "fixture", "allow_paid": True}]:
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "other"}, clear=True), self.assertRaises(ValueError):
+                review(CASE, "gemini", self.client, **options)
+        self.assertFalse(self.requests)
+
+    def test_gemini_structured_response(self):
+        for finding, expected in [("object-storage", "accepted"), ("backup-login", "unsupported"),
+                                  ("unrecognized", "unavailable")]:
+            part = {"text": json.dumps({"finding": finding})}
+            self.replies = [httpx.Response(200, json={
+                "candidates": [{"finishReason": "STOP", "content": {"parts": [part]}}],
+                "usageMetadata": {"promptTokenCount": 130, "totalTokenCount": 149}})]
+            result = review(CASE, "gemini", self.client, confirm_free_tier=True, api_key="fixture-key")
+            self.assertEqual(result.status, expected)
+            self.assertEqual((result.requests, result.input_tokens, result.output_tokens), (1, 130, 19))
+            request = self.requests[-1]
+            self.assertEqual(str(request.url), GEMINI_URL)
+            self.assertEqual(request.headers["x-goog-api-key"], "fixture-key")
+            self.assertNotIn(b"fixture-key", request.content)
+            self.assertNotIn("authorization", request.headers)
+
+    def test_gemini_quota_does_not_retry_or_fall_back(self):
+        self.replies = [httpx.Response(429, text="private error")]
+        result = review(CASE, "gemini", self.client, confirm_free_tier=True, api_key="fixture")
+        self.assertEqual((result.status, result.http_status), ("unavailable", 429))
+        self.assertEqual(len(self.requests), 1)
+        self.assertNotIn("private error", str(result))
 
     def test_no_paid_request_without_flag_or_key(self):
         with self.assertRaises(ValueError):

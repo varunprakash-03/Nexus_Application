@@ -101,3 +101,5 @@ The local workflow uses a single pre-failure reading and fixed rules. No externa
 Thirteen tests passed, including rejection of unapproved spending, unsupported diagnoses and invalid tool calls. A saved SeaweedFS incident exercised both replay adapters using simulated HTTP responses. The launcher rejected OpenAI without the paid opt-in. Ollama was unavailable on loopback. No live inference, paid call or accuracy measurement occurred. See [ADR 0011](adr/0011-model-review.md).
 
 OpenAI is now the preferred replay provider. Offline preview on a saved storage incident showed three probe comparisons and both evidence flags. All 15 tests passed, including simulated hidden key entry and preview without provider access. Live verification still needs a local key and explicit paid invocation.
+
+Gemini 3.1 Flash-Lite subsequently became the default replay provider. All 18 offline tests passed, including a simulated quota error without fallback. A storage report preview showed one allowed request. Live verification needs a confirmed Free Tier project and key.

@@ -3,7 +3,8 @@ param(
     [Parameter(ParameterSetName='Tests')][switch]$Test,
     [Parameter(ParameterSetName='Serve')][switch]$Ollama,
     [Parameter(ParameterSetName='Replay',Mandatory)][string]$Replay,
-    [Parameter(ParameterSetName='Replay')][ValidateSet('openai','ollama')][string]$Provider = 'openai',
+    [Parameter(ParameterSetName='Replay')][ValidateSet('gemini','openai','ollama')][string]$Provider = 'gemini',
+    [Parameter(ParameterSetName='Replay')][switch]$ConfirmFreeTier,
     [Parameter(ParameterSetName='Replay')][switch]$Preview,
     [Parameter(ParameterSetName='Replay')][switch]$AllowPaid
 )
@@ -18,6 +19,7 @@ try {
     } elseif ($Replay) {
         $options = @('--provider', $Provider.ToLowerInvariant())
         if ($Preview) { $options += '--preview' }
+        if ($ConfirmFreeTier) { $options += '--confirm-free-tier' }
         if ($AllowPaid) { $options += '--allow-paid' }
         & .\.venv\Scripts\python.exe replay.py $reportPath @options
     } elseif ($Ollama) {
