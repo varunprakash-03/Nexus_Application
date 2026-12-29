@@ -1,14 +1,17 @@
 # ChaosMind · Nexus employee portal
 
-## Phase 4.2 · Reproduce a storage or database outage
+## Phase 4.3 · Reproduce a monitoring, storage or database outage
 
 From Windows PowerShell at the repository root with Docker Desktop, Chrome, Java 21, portal dependencies and a continuity JAR, choose one exercise.
 
 ```powershell
+.\outage-lab.ps1 -Scenario Monitoring
 .\outage-lab.ps1 -Scenario Database
 .\outage-lab.ps1 -Scenario Storage
 .\outage-lab.ps1 -Scenario Storage -Telemetry
 ```
+
+The monitoring exercise stops only the lab detector. Expect **Detector scrape** to show **Down** and all three application cards to show **No data**. The runner checks Prometheus directly through Grafana and compares the primary and backup downloads while monitoring is unavailable. It restarts the detector and waits for fresh healthy readings. See [how to interpret missing data](docs/adr/0007-monitoring.md).
 
 The lab creates eight temporary containers with their own network, disposable storage, random loopback ports and generated credentials. It requires enough memory to run three Java services, two PostgreSQL instances, SeaweedFS, Prometheus and Grafana together. The ordinary development stack can keep running. The lab does not depend on it.
 

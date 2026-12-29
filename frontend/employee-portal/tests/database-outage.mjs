@@ -8,9 +8,11 @@ import assert from "node:assert/strict";
 
 // No caller-supplied project, database or endpoint can be targeted.
 const project = "cm-lab-" + randomUUID();
-const storage = process.argv[2]?.toLowerCase() === "storage";
+const scenario = process.argv[2]?.toLowerCase() ?? "database";
+const storage = scenario === "storage";
 const telemetry = process.argv[3] === "True";
-const victim = storage ? "objects" : "primary";
+const victim = { storage: "objects", database: "primary", monitoring: "detector" }[scenario];
+assert.equal(typeof victim, "string", "Unknown lab scenario");
 const affected = storage ? "object-storage" : "nexus-health";
 const overlay = telemetry ? ["-f", "telemetry.yaml"] : [];
 const cwd = fileURLToPath(
@@ -90,6 +92,63 @@ async function get(ctx, path) {
 const result = { project, victim, telemetry };
 const elapsed = (start) => Math.round(performance.now() - start);
 let browser;
+async function monitoringDrill({ page, grafana, nexus, backup, shared, contents, download }) {
+  const query = async (expr) => {
+    const response = await page.request.get(
+      grafana + "/api/datasources/proxy/uid/chaosmind-prom/api/v1/query",
+      { params: { query: expr } },
+    );
+    assert.equal(response.status(), 200, "Prometheus query failed");
+    const body = await response.json();
+    assert.equal(body.status, "success");
+    return body.data.result;
+  };
+  const targets = ["backup-login", "nexus-health", "object-storage"];
+  const observe = async (stage, up) => {
+    await until("Prometheus " + stage, async () => {
+      const scrape = await query('up{job="incident-detector"}');
+      if (scrape.length !== 1 || Number(scrape[0].value[1]) !== up) return false;
+      const probes = await query('chaosmind_probe_state{job="incident-detector"}');
+      if (!up) return probes.length === 0;
+      return probes.length === targets.length && targets.every((name) =>
+        probes.some((p) => p.metric.target === name && p.value[1] === "1"));
+    });
+    await until("Grafana " + stage, async () => {
+      const cards = (await page.locator("body").innerText()).split("Service state history")[0];
+      return cards.includes("Detector scrape\n" + (up ? "Up" : "Down")) &&
+        ["Nexus health", "Object storage", "Backup sign-in"].every((title) =>
+          cards.includes(title + "\n" + (up ? "Healthy" : "No data")));
+    });
+    await page.screenshot({ path: output + stage + ".png" });
+  };
+
+  await observe("baseline", 1);
+  console.log("Stopping only the isolated detector");
+  const stop = performance.now();
+  compose("stop", "-t", "10", victim);
+  await observe("outage", 0);
+  result.lossVisibleMs = elapsed(stop);
+  assert.equal((await get(nexus, "/actuator/health")).status, "UP");
+  assert.equal((await get(nexus, "/api/health/storage")).status, "UP");
+  for (const [client, path] of [
+    [nexus, "/api/documents/" + shared.id + "/download"],
+    [backup, download(shared.id)],
+  ]) {
+    const response = await client.get(path);
+    assert.equal(response.status(), 200);
+    assert.deepEqual(await response.body(), contents);
+  }
+  result.bothDownloadsMatched = true;
+  console.log("Monitoring gap confirmed, restarting isolated detector");
+  const restart = performance.now();
+  compose("start", victim);
+  await observe("recovery", 1);
+  result.recoveryVisibleMs = elapsed(restart);
+  // Docker may assign a different loopback port on restart.
+  const restarted = await api(endpoint("detector", 18085));
+  result.incidents = await get(restarted, "/api/incidents");
+  assert.deepEqual(result.incidents, []);
+}
 async function run() {
   console.log("Starting isolated stack", project);
   compose("up", "-d", "--wait", "nexus", "backup", "grafana", "prometheus");
@@ -172,6 +231,9 @@ async function run() {
   await page.goto(
     grafana + "/d/chaosmind/overview?from=now-2m&to=now&refresh=5s",
   );
+  if (scenario === "monitoring") {
+    return monitoringDrill({ page, grafana, nexus, backup, shared, contents, download });
+  }
   const dashboards = async (state, stage) => {
     await until(
       "Grafana " + stage,
@@ -293,12 +355,12 @@ async function run() {
   await dashboards("Healthy", "recovery");
   result.incidents = await incidents();
   assert.equal(result.incidents.length, 1);
-  writeFileSync(output + "result.json", JSON.stringify(result, null, 2));
-  console.log(JSON.stringify(result, null, 2));
-  console.log("Evidence:", output);
 }
 try {
   await run();
+  writeFileSync(output + "result.json", JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result, null, 2));
+  console.log("Evidence:", output);
 } catch (error) {
   console.error(
     error.message

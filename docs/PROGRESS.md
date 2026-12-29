@@ -83,3 +83,9 @@ On 2026-12-29 the wrapper verified 16 Document Service tests and four detector t
 Each run verified one resolved incident, primary download 503 during the outage, a byte-matched shared backup, private 404 and successful primary download after recovery. Profile and document metadata stayed available during storage loss. The Grafana API returned a matching Loki warning and HTTP 503 Tempo trace for the same request. The Explore links were not manually tested. See [ADR 0009](adr/0009-storage-observability.md).
 
 No lab containers or networks remained. Both existing development probes stayed healthy on the older builds. Next test detector scrape loss in isolation.
+
+## Phase 4.3 · Detector outage
+
+On 2026-12-29 the isolated Monitoring exercise passed. Grafana showed Detector scrape Down and all three application cards showed No data after 4,662 ms. Prometheus still answered queries, reported one failed scrape target and returned no current probe states. Nexus and bucket health returned UP. Both authenticated downloads matched the shared fixture during the gap.
+
+After the runner restarted the detector, the scrape and three healthy cards returned in 4,986 ms. The new detector reported no incidents. The timing includes Docker commands and dashboard refreshes. Restart clears incident memory, so this result cannot establish what happened throughout the gap. See [ADR 0007](adr/0007-monitoring.md).

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Database','Storage')][string]$Scenario = 'Database',
+    [ValidateSet('Database','Storage','Monitoring')][string]$Scenario = 'Database',
     [switch]$Build,
     [switch]$Telemetry
 )
