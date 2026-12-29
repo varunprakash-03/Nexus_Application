@@ -25,6 +25,17 @@ class IncidentDetector {
             String name = monitor.status().target();
             Gauge.builder("chaosmind.incident.active", monitor, m -> m.status().active() == null ? 0 : 1)
                     .tag("target", name).register(metrics);
+            Gauge.builder("chaosmind.probe.last.timestamp.seconds", monitor, m -> {
+                Instant checked = m.status().checkedAt();
+                return checked == null ? 0 : checked.getEpochSecond();
+            }).tag("target", name).register(metrics);
+            Gauge.builder("chaosmind.probe.state", monitor, m -> switch (m.status().state()) {
+                case UNKNOWN -> 0;
+                case HEALTHY -> 1;
+                case DEGRADED -> 2;
+                case UNAVAILABLE -> 3;
+                case RECOVERING -> 4;
+            }).tag("target", name).register(metrics);
             metrics.counter("chaosmind.incidents.opened", "target", name);
         }
     }

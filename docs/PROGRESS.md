@@ -47,3 +47,9 @@ At setup the repository had no commits, no remote and an unborn master branch. N
 Initial commit 5bae46f reached main. GitHub Actions run 52273978049 succeeded and published the coverage artifact. Verified active ruleset 30697248 on main with mandatory PR, zero review approvals, strict Document Service check from GitHub Actions, deletion and force-push protection. Branch protection was verified via the API. A live blocked PR has not been tested.
 
 On feature/incident-detector, three Maven tests passed. Local startup on 18085 reported both checks healthy, empty incident history and per-target Prometheus samples. Real local applications stayed online. The transient failures, relapse and HTTP faults used isolated tests. No detector CI job yet. Phase 3 credential narrowing remains outstanding. Next, add a Prometheus scraper and test loss of the detector itself.
+
+## Phase 4 · Monitoring
+
+Opened [PR 1](https://github.com/varunprakash-03/Nexus_Application/pull/1) for ca1e721. The required Document Service check passed in run 52435417634. The local dashboard follow-up adds a state gauge, sample timestamps, Prometheus configuration and a seven-panel Grafana dashboard. Four detector tests passed. Both application endpoints were offline during the local check. Independent incidents opened about ten seconds after the first failures.
+
+Compose configuration, provisioning YAML and seven PromQL expressions passed static validation. Docker Desktop startup was blocked by automatic approval review. Container reachability, live Grafana rendering and loss-of-scrape behavior still need verification. See ADR 0007.

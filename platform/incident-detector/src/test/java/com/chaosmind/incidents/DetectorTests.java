@@ -15,6 +15,22 @@ import static org.mockito.Mockito.*;
 
 class DetectorTests {
     @Test
+    void metricsSeparateAnUnobservedTargetFromADeadOne() throws Exception {
+        var probe = mock(Probe.class);
+        when(probe.check(any(), eq(true))).thenReturn(UNREACHABLE, UNREACHABLE, UNREACHABLE, OK, OK, OK);
+        var metrics = new SimpleMeterRegistry();
+        var detector = new IncidentDetector(probe, metrics);
+        var state = metrics.get("chaosmind.probe.state").tag("target","nexus-health").gauge();
+        assertEquals(0, state.value());
+        for (int expected : new int[]{2, 2, 3, 4, 4, 1}) {
+            detector.checkNexus();
+            assertEquals(expected, state.value());
+        }
+        assertTrue(metrics.get("chaosmind.probe.last.timestamp.seconds").tag("target","nexus-health").gauge().value() > 0);
+        assertEquals(0, metrics.get("chaosmind.probe.last.timestamp.seconds").tag("target","backup-login").gauge().value());
+    }
+
+    @Test
     void transientFailureAndInvalidCheckDoNotOpenAnIncident() {
         var monitor = new Monitor("test");
         for (var signal : java.util.List.of(DOWN, UNREACHABLE, INVALID, HTTP_ERROR, OK)) {

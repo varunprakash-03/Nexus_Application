@@ -1,5 +1,20 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 4 · Local Grafana dashboard
+
+Run the detector below with its latest build. With Docker Desktop running, start the independent monitoring stack from the repository root in PowerShell.
+
+```powershell
+.\monitoring.ps1
+```
+
+1. Open [Prometheus targets](http://127.0.0.1:19090/targets). Check that incident-detector is UP. Docker Desktop must route host.docker.internal to the local Java process on 18085. A working browser endpoint alone does not establish container connectivity.
+2. Open [Grafana](http://127.0.0.1:13000/d/chaosmind/overview). Use admin and the initial password in the ignored file `infrastructure/monitoring/secrets/grafana_admin`. Keep that file private. Grafana stores accounts on its own volume.
+3. Check both state panels and wait a minute for rate graphs. A red detector scrape means Prometheus cannot collect metrics. A blank target panel means the sample is missing or older than 20 seconds. Only fresh observations contribute to service and incident timelines.
+4. For a local loss-of-monitoring exercise, stop only the detector in its terminal using Ctrl+C. Expect the scrape panel to turn red and both service panels to lose their samples. Restart with `.\detector.ps1`. Prometheus history survives Java restarts. In-memory incident IDs do not.
+
+Stop monitoring with `docker compose -f infrastructure/monitoring/compose.yaml stop`. This leaves application stores alone. [Dashboard design and limitations](docs/adr/0007-monitoring.md)
+
 ## Phase 4 · Local incident detector
 
 With Nexus and the backup service running, use a separate PowerShell window at the project root. Run `.\detector.ps1 -Build` to build, test and launch, or `.\detector.ps1` to reuse the JAR. Ctrl+C stops only the detector in that terminal.
