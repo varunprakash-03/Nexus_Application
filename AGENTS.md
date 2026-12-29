@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For local answers read ADR 0020. Use ai/embeddings/setup.ps1 -Answers for approved setup only. Enable CM_TEST_ANSWERS and CM_TEST_EMBEDDINGS for model verification. Return source sentences and server citations only. Preserve abstention and search fallback.
 For hybrid search read ADR 0019. Keep embedding inference offline and optional. Use ai/embeddings/setup.ps1 for approved setup. Set CM_TEST_EMBEDDINGS=true for the local model test. Keep model files and environments out of Git.
 For Phase 6 read ADRs 0005 and 0018. Keep passage retrieval inside the authenticated continuity service. Reuse verified shared copies and enforce expiry before extraction. No external document processing. Preserve filename search and downloads.
 For offline diagnosis evaluation read ADR 0017 and run investigator.ps1 -Evaluate. Keep fault labels independent of predictions. Report synthetic checks, lab coverage and historical Gemini attempts separately. Never call providers during evaluation.

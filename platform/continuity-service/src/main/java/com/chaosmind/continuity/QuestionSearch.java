@@ -14,8 +14,8 @@ final class QuestionSearch {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}]+");
     private static final Set<String> STOP = Set.of("a","an","and","are","can","do","does","for",
             "how","i","in","is","it","my","of","on","the","to","what","when","where","with");
-    private record Candidate(Passage passage, double score, int order) {}
-    record Results(String mode, boolean limited, List<Passage> documents) {}
+    private record Candidate(Passage passage, double score, int order, boolean firstChunk) {}
+    record Results(String mode, boolean limited, List<Passage> documents, GroundedAnswer answer) {}
     private static final Comparator<Candidate> BEST = Comparator.comparingDouble(Candidate::score)
             .reversed().thenComparingInt(Candidate::order);
     private final PriorityQueue<Candidate> pool = new PriorityQueue<>(BEST.reversed());
@@ -39,12 +39,16 @@ final class QuestionSearch {
     }
 
     void add(Passage passage) {
+        add(passage, true);
+    }
+
+    void add(Passage passage, boolean firstChunk) {
         String text = passage.quote().toLowerCase(Locale.ROOT);
         var common = words(text);
         common.retainAll(terms);
         double score = (double) common.size() / Math.max(1, terms.size());
         if (!terms.isEmpty() && text.contains(question)) score = 1;
-        pool.add(new Candidate(passage, score, count++));
+        pool.add(new Candidate(passage, score, count++, firstChunk));
         if (pool.size() > LIMIT) pool.remove();
     }
 
@@ -56,15 +60,46 @@ final class QuestionSearch {
             var c = candidates.get(i);
             if (c.score() == 0 && (similarity == null || similarity[i] < 0.35)) continue;
             double score = similarity == null ? c.score() : 0.7 * similarity[i] + 0.3 * c.score();
-            ranked.add(new Candidate(c.passage(), score, c.order()));
+            ranked.add(new Candidate(c.passage(), score, c.order(), c.firstChunk()));
         }
         ranked.sort(BEST);
         Set<UUID> seen = new HashSet<>();
+        var matches = ranked.stream().filter(c -> seen.add(c.passage().id())).limit(10).toList();
+        var answer = similarity == null && !matches.isEmpty() ? GroundedAnswer.abstain("unavailable")
+                : answer(home, matches);
         return new Results(similarity == null ? "keywords" : "hybrid", count > LIMIT,
-                ranked.stream().map(Candidate::passage).filter(p -> seen.add(p.id())).limit(10).toList());
+                matches.stream().map(Candidate::passage).toList(), answer);
+    }
+
+    private GroundedAnswer answer(String home, List<Candidate> matches) {
+        if (matches.isEmpty() || terms.isEmpty() || matches.getFirst().score() < 0.40)
+            return GroundedAnswer.abstain("insufficient");
+        var best = matches.getFirst();
+        if (matches.size() > 1 && best.score() - matches.get(1).score() < 0.08)
+            return GroundedAnswer.abstain("ambiguous");
+        var lines = run(home, List.of(best), true);
+        if (lines == null || lines.size() != 1) return GroundedAnswer.abstain("unavailable");
+        try {
+            String proposal = new String(Base64.getDecoder().decode(lines.getFirst()), StandardCharsets.UTF_8);
+            return GroundedAnswer.verify(best.passage(), best.firstChunk(), proposal).forQuestion(question);
+        } catch (IllegalArgumentException invalid) {
+            return GroundedAnswer.abstain("unavailable");
+        }
     }
 
     private double[] similarities(String home, List<Candidate> candidates) {
+        var lines = run(home, candidates, false);
+        if (lines == null || lines.size() != candidates.size()) return null;
+        try {
+            var values = lines.stream().mapToDouble(Double::parseDouble).toArray();
+            return Arrays.stream(values).anyMatch(v -> !Double.isFinite(v) || Math.abs(v) > 1.00001)
+                    ? null : values;
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    private List<String> run(String home, List<Candidate> candidates, boolean generate) {
         if (home == null || candidates.isEmpty() || !CPU.tryAcquire()) return null;
         Process worker = null;
         try {
@@ -73,6 +108,10 @@ final class QuestionSearch {
             if (!Files.isRegularFile(python) || !Files.isRegularFile(root.resolve("model/model.onnx"))) return null;
             var builder = new ProcessBuilder(python.toString(), "-I", root.resolve("rank.py").toString())
                     .redirectError(ProcessBuilder.Redirect.DISCARD);
+            if (generate) {
+                if (!Files.isRegularFile(root.resolve("model/decoder.onnx"))) return null;
+                builder.command().add("--answer");
+            }
             builder.environment().keySet().removeIf(k -> !Set.of("SYSTEMROOT","WINDIR","TEMP","TMP","PATH")
                     .contains(k.toUpperCase(Locale.ROOT)));
             builder.environment().put("HF_HUB_OFFLINE", "1");
@@ -80,18 +119,16 @@ final class QuestionSearch {
             worker = builder.start();
             Process process = worker;
             // Include blocked pipe writes and model startup in the timeout.
-            var task = new FutureTask<double[]>(() -> {
+            var task = new FutureTask<List<String>>(() -> {
                 try (var out = process.outputWriter(StandardCharsets.US_ASCII)) {
                     send(out, question);
                     for (var c : candidates) send(out, c.passage().quote());
                 }
-                double[] values;
+                List<String> values;
                 try (var input = process.inputReader(StandardCharsets.US_ASCII)) {
-                    values = input.lines().limit(LIMIT + 1).mapToDouble(Double::parseDouble).toArray();
+                    values = input.lines().limit(LIMIT + 1).toList();
                 }
-                if (process.waitFor() != 0 || values.length != candidates.size()
-                        || Arrays.stream(values).anyMatch(v -> !Double.isFinite(v) || Math.abs(v) > 1.00001)) return null;
-                return values;
+                return process.waitFor() == 0 ? values : null;
             });
             Thread.startVirtualThread(task);
             return task.get(6, TimeUnit.SECONDS);

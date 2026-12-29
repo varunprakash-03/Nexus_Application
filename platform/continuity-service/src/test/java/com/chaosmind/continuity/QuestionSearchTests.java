@@ -24,6 +24,7 @@ class QuestionSearchTests {
         var result = search.rank("missing");
         assertTrue(result.limited());
         assertEquals("keywords", result.mode());
+        assertEquals("unavailable", result.answer().status());
         assertEquals(List.of(medical), result.documents());
     }
 
@@ -35,6 +36,17 @@ class QuestionSearchTests {
         assertEquals(2, chunks.size());
         assertEquals(2, chunks.getLast().line());
         assertTrue(chunks.getLast().quote().contains("medical reimbursement"));
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named="CM_TEST_ANSWERS", matches="true")
+    void ambiguousAndUnsupportedAnswers() {
+        var search = new QuestionSearch("How do I get paid back for a doctor visit?");
+        search.add(medical);
+        String home = System.getenv("CM_EMBEDDING_HOME");
+        assertEquals("insufficient",search.rank(home).answer().status());
+        search.add(passage(medical.quote()));
+        assertEquals("ambiguous",search.rank(home).answer().status());
     }
 
     @Test

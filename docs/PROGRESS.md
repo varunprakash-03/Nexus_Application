@@ -145,3 +145,7 @@ Java 21 Maven verify passed all seven continuity tests against the isolated test
 ## Phase 6.2 · Local hybrid search
 
 Verified the pinned MiniLM files and locked Python environment. Java 21 Maven verify passed ten tests with the local model enabled. Hybrid ranking found the intended file first for three fictional paraphrases about medical reimbursement, vacation approval and password rotation. Keyword-only ranking retrieved none. This small regression set cannot predict real-world accuracy. Chrome checked question mode and revision links with simulated responses at 390 and 1440 pixels. No hosted inference or live upload was used. See [ADR 0019](adr/0019-hybrid-search.md).
+
+## Phase 6.3 · Source-checked local answers
+
+Verified the FLAN-T5 Small assets. Java 21 Maven verify passed 14 tests with both models enabled. An authenticated HTTP test returned a fictional 18-day leave sentence and checked removal on the next sync. The local model proposed an unsupported medical record for a reimbursement question. The verifier withheld the answer. Headless Chrome at 390 and 1440 pixels checked simulated supported and insufficient responses, escaped text and revision links. No live employee upload or hosted inference was used. These checks do not establish general answer accuracy. See [ADR 0020](adr/0020-local-answers.md).

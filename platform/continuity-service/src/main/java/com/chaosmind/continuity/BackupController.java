@@ -19,7 +19,7 @@ class BackupController {
         }
     }
     record Passage(UUID id, int revision, String filename, String quote, int line) {}
-    record QuestionResponse(Snapshot<Passage> snapshot, String mode, boolean limited) {}
+    record QuestionResponse(Snapshot<Passage> snapshot, String mode, boolean limited, GroundedAnswer answer) {}
     private static final String TEXT_FILES = """
             select id, revision, filename, body, checksum from copies
             where lower(trim(split_part(content_type,';',1)))='text/plain'
@@ -83,7 +83,7 @@ class BackupController {
     QuestionResponse questions(@RequestParam String q) {
         if (q.length()>150 || q.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         Snapshot<Passage> state = state();
-        if (state.expired()) return new QuestionResponse(state, "expired", false);
+        if (state.expired()) return new QuestionResponse(state, "expired", false, null);
         var search = new QuestionSearch(q);
         db.query(TEXT_FILES, rs -> {
             byte[] body = rs.getBytes("body");
@@ -91,14 +91,14 @@ class BackupController {
             UUID id = rs.getObject("id", UUID.class);
             int revision = rs.getInt("revision");
             String name = rs.getString("filename");
-            TextExcerpt.chunks(body, e -> search.add(new Passage(id, revision, name, e.quote(), e.line())));
+            TextExcerpt.chunks(body, e -> search.add(new Passage(id, revision, name, e.quote(), e.line()), e.firstChunk()));
         });
         var result = search.rank(System.getenv("CM_EMBEDDING_HOME"));
-        if (state.checkedAt().plusSeconds(86400).isBefore(Instant.now())) {
+        if (!state.checkedAt().plusSeconds(86400).isAfter(Instant.now())) {
             return new QuestionResponse(new Snapshot<>(state.checkedAt(), state.status(), state.skipped(),
-                    true, List.of()), "expired", false);
+                    true, List.of()), "expired", false, null);
         }
-        return new QuestionResponse(state.withResults(result.documents()), result.mode(), result.limited());
+        return new QuestionResponse(state.withResults(result.documents()), result.mode(), result.limited(), result.answer());
     }
 
     @GetMapping("/{id}/{revision}/download")

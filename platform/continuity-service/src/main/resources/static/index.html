@@ -14,6 +14,8 @@ button{background:#126153;color:white;cursor:pointer}article{padding:16px;flex-w
 strong{overflow-wrap:anywhere}small{display:block;color:#516961}a:hover{text-decoration-thickness:2px}
 blockquote{margin:0;flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #80b9a9;padding-left:14px}
 label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
+#answer{padding:18px;background:#e6f3ed;border-left:4px solid #126153;margin:16px 0;overflow-wrap:anywhere}
+#answer h2{font-size:18px;margin:0}#answer p{margin:8px 0}
 </style>
 <header><nav><b>Nexus</b><a href="/logout">Sign out</a></nav></header>
 <main>
@@ -27,23 +29,48 @@ label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 <option value="questions">Question about plain text</option>
 </select></label>
 <form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
+<aside id="answer" aria-live="polite" hidden></aside>
 <section aria-label="Saved documents"></section>
 </main>
 <script>
 const form=document.querySelector('form'), list=document.querySelector('section'), state=document.querySelector('#state')
 const contents=document.querySelector('#contents'), query=form.querySelector('input')
+const answer=document.querySelector('#answer')
+query.oninput=()=>{answer.hidden=true}
+function showAnswer(result,documents){
+  const source=documents.find(d=>d.id===result?.id&&d.revision===result?.revision)
+  const title=document.createElement('h2')
+  answer.replaceChildren(title)
+  answer.hidden=false
+  if(result?.status==='supported'&&source){
+    title.textContent='Answer from a saved document'
+    const text=document.createElement('p'), citation=document.createElement('a')
+    text.textContent=result.text
+    citation.textContent=source.filename+' · Version '+source.revision+' · Line '+result.line
+    citation.href='/api/backup/'+source.id+'/'+source.revision+'/download'
+    answer.append(text,citation)
+  }else{
+    title.textContent=result?.status==='unavailable'?'Local answer model unavailable.':
+      result?.status==='ambiguous'?'Several passages match. Check the sources before deciding.':
+      'I couldn’t verify an answer from the saved documents.'
+  }
+}
 contents.onchange=()=>{
+  answer.hidden=true
+  form.querySelector('button').textContent=contents.value==='questions'?'Ask':'Search'
   list.replaceChildren()
   query.placeholder=contents.value==='questions'?'How do I request time off?':contents.value?'Enter an exact phrase':'Search by file name'
   query.required=!!contents.value
   query.focus()
 }
 async function refresh(){
+  answer.hidden=true
   list.replaceChildren()
   const passages=!!contents.value, questions=contents.value==='questions'
   if(passages&&!query.value.trim()){list.textContent='Enter text to search.';return}
   if(questions)list.textContent='Finding relevant passages…'
   contents.disabled=true
+  query.readOnly=true
   form.querySelector('button').disabled=true
   try {
     const path=passages?'/api/backup/'+contents.value:'/api/backup'
@@ -58,6 +85,7 @@ async function refresh(){
     state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'. '+data.skipped+' shared files omitted.'
     if(data.expired)return
     if(questions){
+      showAnswer(responseData.answer,data.documents)
       list.textContent=responseData.mode==='hybrid'?'Ranked by meaning and keywords. ':'Keyword search only. '
       if(responseData.limited)list.append('Ranking limited to 48 candidate passages. ')
     }
@@ -77,7 +105,7 @@ async function refresh(){
       }
     }
   }catch{list.replaceChildren();state.textContent='Backup unavailable. Try again shortly.'}
-  finally{form.querySelector('button').disabled=false;contents.disabled=false}
+  finally{form.querySelector('button').disabled=false;contents.disabled=false;query.readOnly=false}
 }
 form.onsubmit=e=>{e.preventDefault();refresh()}
 refresh()

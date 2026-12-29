@@ -35,6 +35,29 @@ class ContinuityTests {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="CM_TEST_ANSWERS", matches="true")
+    void localAnswerThroughAuthenticatedApi() throws Exception {
+        var source = mock(Source.class);
+        byte[] bytes = "Employees receive 18 days of annual leave.".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var policy = new Source.Entry(id,3,"leave.txt","employee","text/plain",now,
+                HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)),
+                bytes.length,UUID.randomUUID().toString(),1,"PUBLIC",false,0);
+        when(source.catalog()).thenReturn(List.of(policy),List.of());
+        when(source.read(policy)).thenReturn(bytes);
+        var worker = new Synchronizer(source,db,transactions);
+        worker.synchronize();
+        String path = "/questions?q=How+many+days+of+annual+leave+do+employees+receive%3F";
+        var response = get(path,true);
+        assertEquals(200,response.statusCode());
+        assertTrue(response.body().contains("\"status\":\"supported\""),response.body());
+        assertTrue(response.body().contains("\"text\":\"Employees receive 18 days of annual leave.\""));
+        assertEquals(200,download(3,true).statusCode());
+        worker.synchronize();
+        assertFalse(get(path,true).body().contains("18 days"));
+        assertEquals(404,download(3,true).statusCode());
+    }
+
+    @Test
     void eligibilityBeforeRanking() {
         var popular = entry("PUBLIC",50,1);
         var candidates = List.of(entry("PRIVATE",10000,1),entry("PUBLIC",0,1),popular);

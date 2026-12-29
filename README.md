@@ -1,5 +1,13 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 6.3 · Answers from saved documents
+
+On a new Windows checkout with Python 3.12 and uv, run `.\ai\embeddings\setup.ps1 -Answers` once to download and verify MiniLM and FLAN-T5 Small. Then run `.\continuity.ps1 -Build`. No Gemini key is needed.
+
+Sign in at [Shared backups](http://127.0.0.1:18083/) and choose **Question about plain text**. For a synchronized fictional shared UTF-8 text file containing “Employees receive 18 days of annual leave.” try “How many days of annual leave do employees receive?” Select **Ask**. Open the cited version to check context. Questions appear in the request URL. Use fictional data only.
+
+Answers quote a saved sentence. A similar passage can still answer a different question. If the system abstains or either model is unavailable, review the retrieved passages or search by filename or exact phrase. For the full local model tests set both `$env:CM_TEST_EMBEDDINGS='true'` and `$env:CM_TEST_ANSWERS='true'` before building. See [ADR 0020](docs/adr/0020-local-answers.md).
+
 ## Phase 6.2 · Ask a question about shared backups
 
 On Windows, install the optional local search model once with Python 3.12, uv and curl available. Setup downloads the locked runtime and verified model files. Search runs locally.

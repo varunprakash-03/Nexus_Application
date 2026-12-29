@@ -7,7 +7,10 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-record TextExcerpt(String quote, int line) {
+record TextExcerpt(String quote, int line, boolean firstChunk) {
+    TextExcerpt(String quote, int line) {
+        this(quote, line, true);
+    }
     private static Optional<String> decode(byte[] bytes) {
         String text;
         try {
@@ -25,7 +28,7 @@ record TextExcerpt(String quote, int line) {
                 int end = Math.min(start + 384, text.length());
                 if (end < text.length() && Character.isLowSurrogate(text.charAt(end))) end++;
                 String quote = text.substring(start, end);
-                if (!quote.isBlank()) sink.accept(new TextExcerpt(quote, line));
+                if (!quote.isBlank()) sink.accept(new TextExcerpt(quote, line, start == 0));
                 if (end == text.length()) break;
                 int next = end - 64;
                 if (Character.isLowSurrogate(text.charAt(next))) next++;
