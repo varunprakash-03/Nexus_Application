@@ -1,0 +1,87 @@
+# Run only through the lab script. Each run has a new project name and generated secrets.
+x-java: &java
+  image: eclipse-temurin:21-jre
+  command: ["java", "-Xmx256m", "-jar", "/app.jar"]
+x-accounts: &accounts
+  SERVER_ADDRESS: 0.0.0.0
+  CM_EMPLOYEE_PASSWORD: ${LAB_EMPLOYEE:?}
+  CM_MANAGER_PASSWORD: ${LAB_MANAGER:?}
+  CM_DB_PASSWORD: ${LAB_PRIMARY:?}
+  CM_S3_SECRET: ${LAB_STORAGE:?}
+services:
+  primary:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: ${LAB_PRIMARY:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "nexus"]
+      interval: 2s
+      retries: 20
+  replica:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: continuity
+      POSTGRES_PASSWORD: ${LAB_BACKUP:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "continuity"]
+      interval: 2s
+      retries: 20
+  objects:
+    image: chrislusf/seaweedfs:4.59
+    command: mini -dir=/data -ip.bind=0.0.0.0
+    environment:
+      AWS_ACCESS_KEY_ID: nexus
+      AWS_SECRET_ACCESS_KEY: ${LAB_STORAGE:?}
+      S3_BUCKET: documents
+  nexus:
+    <<: *java
+    depends_on:
+      primary: {condition: service_healthy}
+      objects: {condition: service_started}
+    environment:
+      <<: *accounts
+      SPRING_DATASOURCE_URL: jdbc:postgresql://primary:5432/nexus
+      SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT: "1000"
+      STORAGE_ENDPOINT: http://objects:8333
+    volumes:
+      - ../../services/document-service/document-service/target/document-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    ports: ["127.0.0.1::18080"]
+  backup:
+    <<: *java
+    depends_on:
+      replica: {condition: service_healthy}
+    environment:
+      <<: *accounts
+      CM_BACKUP_PASSWORD: ${LAB_BACKUP:?}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://replica:5432/continuity
+      SOURCE_URL: jdbc:postgresql://primary:5432/nexus?readOnly=true&readOnlyMode=always&connectTimeout=2&socketTimeout=3
+      SOURCE_ENDPOINT: http://objects:8333
+      SYNC_DELAY: PT2S
+    volumes:
+      - ../../platform/continuity-service/target/continuity-service-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    ports: ["127.0.0.1::18083"]
+  detector:
+    <<: *java
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      PROBE_NEXUS: http://nexus:18080/actuator/health
+      PROBE_BACKUP: http://backup:18083/login
+    volumes:
+      - ../../platform/incident-detector/target/incident-detector-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    ports: ["127.0.0.1::18085"]
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${LAB_GRAFANA:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ../monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/dashboards:/etc/chaosmind:ro
+    ports: ["127.0.0.1::3000"]

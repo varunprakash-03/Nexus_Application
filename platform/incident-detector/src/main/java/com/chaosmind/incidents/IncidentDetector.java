@@ -5,6 +5,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.*;
 import org.slf4j.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,8 +18,14 @@ class IncidentDetector {
     private final Deque<Monitor.Incident> resolved = new ArrayDeque<>();
     private final Probe probe;
     private final MeterRegistry metrics;
+    private final URI nexusHealth;
+    private final URI backupLogin;
 
-    IncidentDetector(Probe probe, MeterRegistry metrics) {
+    IncidentDetector(Probe probe, MeterRegistry metrics,
+            @Value("${probe.nexus:http://127.0.0.1:18082/actuator/health}") URI nexusHealth,
+            @Value("${probe.backup:http://127.0.0.1:18083/login}") URI backupLogin) {
+        this.nexusHealth = nexusHealth;
+        this.backupLogin = backupLogin;
         this.probe = probe;
         this.metrics = metrics;
         for (Monitor monitor : List.of(nexus, backup)) {
@@ -42,12 +49,12 @@ class IncidentDetector {
 
     @Scheduled(fixedDelayString = "PT5S")
     void checkNexus() throws InterruptedException {
-        sample(nexus, URI.create("http://127.0.0.1:18082/actuator/health"), true);
+        sample(nexus, nexusHealth, true);
     }
 
     @Scheduled(fixedDelayString = "PT5S")
     void checkBackup() throws InterruptedException {
-        sample(backup, URI.create("http://127.0.0.1:18083/login"), false);
+        sample(backup, backupLogin, false);
     }
 
     void sample(Monitor monitor, URI uri, boolean actuator) throws InterruptedException {

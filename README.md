@@ -1,5 +1,30 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 4.1 · Reproduce a primary database outage
+
+From the repository root on Windows with Docker Desktop running, Chrome installed, portal npm dependencies and all three current JARs built, run
+
+```powershell
+.\outage-lab.ps1
+```
+
+The lab creates eight temporary containers with their own network, disposable storage, random loopback ports and generated credentials. It requires enough memory to run three Java services, two PostgreSQL instances, SeaweedFS, Prometheus and Grafana together. The ordinary development stack can keep running. The lab does not depend on it.
+
+For a fresh checkout, install the portal dependencies and build the three JARs first. Use a clean workspace if a running JVM has locked a build artifact. The lab calls the Nexus API directly so React assets are optional for this exercise.
+
+```powershell
+npm.cmd ci --prefix frontend/employee-portal
+Push-Location services/document-service/document-service
+.\mvnw.cmd -B -ntp verify
+.\mvnw.cmd -B -ntp -f ../../../platform/incident-detector/pom.xml verify
+.\mvnw.cmd -B -ntp -f ../../../platform/continuity-service/pom.xml -DskipTests package
+Pop-Location
+```
+
+The last command packages the continuity service without needing the development backup database. Run its separate integration suite with `.\continuity.ps1 -Build` when that database is available. The outage exercise tests the packaged service with a fresh database.
+
+After the run, open the printed folder under `frontend/employee-portal/test-results/cm-lab-*/` for baseline, outage and recovery screenshots plus result.json. The lab removes its own containers and volumes in a finally block. A forced process exit can interrupt cleanup. Inspect the printed project ID before taking any manual action. See [experiment design and timing definitions](docs/adr/0008-database-outage.md).
+
 ## Phase 4 · Local Grafana dashboard
 
 Run the detector below with its latest build. With Docker Desktop running, start the independent monitoring stack from the repository root in PowerShell.

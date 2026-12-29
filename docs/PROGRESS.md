@@ -57,3 +57,15 @@ Compose configuration, provisioning YAML and seven PromQL expressions passed sta
 ## 2026-12-29 · Live monitoring verification
 
 After Docker Desktop was started manually, the incomplete Nexus JAR was rebuilt with 16 passing tests. The original Nexus and backup sign-in incidents resolved automatically at 02:51:00 and 02:51:10 UTC respectively. Backup synchronization reported SYNCED. Prometheus reached the detector through host.docker.internal. Grafana 13.4.1 returned live values for all seven queries. Chrome verified both healthy states, clear incidents and a corrected 0–100% failure axis. The scraper started after the recovery, so earlier incident history is only in the running detector. Loss of the scrape target remains a separate exercise.
+
+## Phase 4.1 · Primary database outage
+
+Four detector tests and three isolated outage runs passed on Windows Docker Desktop. Times in milliseconds include Docker control and polling delays as described in [ADR 0008](adr/0008-database-outage.md).
+
+| Run | Detection | Backup download | Recovery | Primary download during outage |
+|---|---:|---:|---:|---|
+| Initial | 17536 | 48 | 12615 | Unchecked |
+| Expanded assertions | 17348 | 50 | 14096 | 503 |
+| PowerShell launcher | 13565 | 49 | 31609 | 503 |
+
+Every run confirmed a single resolved Nexus incident, a matching shared file, private download 404, a healthy backup login and resumed synchronization. The expanded assertions also wait for Grafana's incident timeline. No lab containers or named lab networks remained, and both development probes stayed healthy at final verification. The cause of the recovery-time variation is unmeasured. Test object storage loss next.

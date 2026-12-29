@@ -1,0 +1,284 @@
+import { chromium, request } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { setTimeout as wait } from "node:timers/promises";
+import assert from "node:assert/strict";
+
+// No caller-supplied project, database or endpoint can be targeted.
+const project = "cm-lab-" + randomUUID();
+const cwd = fileURLToPath(
+  new URL("../../../infrastructure/lab/", import.meta.url),
+);
+const output = fileURLToPath(
+  new URL("../test-results/" + project + "/", import.meta.url),
+);
+mkdirSync(output, { recursive: true });
+const env = { ...process.env };
+for (const key of [
+  "EMPLOYEE",
+  "MANAGER",
+  "PRIMARY",
+  "BACKUP",
+  "STORAGE",
+  "GRAFANA",
+]) {
+  env["LAB_" + key] = randomUUID();
+}
+function compose(...args) {
+  return execFileSync(
+    "docker",
+    ["compose", "-p", project, "-f", "compose.yaml", ...args],
+    {
+      cwd,
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+      timeout: 180000,
+    },
+  ).trim();
+}
+function endpoint(service, port) {
+  const address = compose("port", service, String(port));
+  assert.match(address, /^127\.0\.0\.1:\d+$/);
+  return "http://" + address;
+}
+async function until(label, check, timeout = 60000) {
+  const deadline = performance.now() + timeout;
+  while (performance.now() < deadline) {
+    try {
+      const result = await check();
+      if (result) return result;
+    } catch (error) {
+      if (!/ECONN|socket hang up|Timeout|timed out/.test(error.message))
+        throw error;
+    }
+    await wait(500);
+  }
+  throw Error("Timed out waiting for " + label);
+}
+const contexts = [];
+async function api(baseURL, username, password) {
+  const ctx = await request.newContext({
+    baseURL,
+    timeout: 5000,
+    extraHTTPHeaders: {
+      Accept: "application/json",
+      ...(username
+        ? {
+            Authorization:
+              "Basic " +
+              Buffer.from(username + ":" + password).toString("base64"),
+          }
+        : {}),
+    },
+  });
+  contexts.push(ctx);
+  return ctx;
+}
+async function get(ctx, path) {
+  const r = await ctx.get(path);
+  assert.equal(r.status(), 200, path + " returned " + r.status());
+  return r.json();
+}
+const result = { project };
+const elapsed = (start) => Math.round(performance.now() - start);
+let browser;
+async function run() {
+  console.log("Starting isolated stack", project);
+  compose("up", "-d", "--wait", "nexus", "backup", "grafana", "prometheus");
+  const nexus = await api(endpoint("nexus", 18080));
+  const backup = await api(
+    endpoint("backup", 18083),
+    "employee",
+    env.LAB_EMPLOYEE,
+  );
+  const grafana = endpoint("grafana", 3000);
+  await until("Nexus", async () => (await nexus.get("/actuator/health")).ok());
+  await until("backup", async () => (await backup.get("/api/backup")).ok());
+  compose("up", "-d", "--wait", "detector");
+  const detector = await api(endpoint("detector", 18085));
+  const status = () => get(detector, "/api/status");
+  const incidents = () => get(detector, "/api/incidents");
+  await until("both targets healthy", async () => {
+    const res = await detector.get("/api/status");
+    if (!res.ok()) return false;
+    const targets = await res.json();
+    return targets.length === 2 && targets.every((t) => t.state === "HEALTHY");
+  });
+  assert.equal((await incidents()).length, 0);
+  const csrf = async () => ({
+    "X-CSRF-TOKEN": (await get(nexus, "/api/csrf")).token,
+  });
+  const login = await nexus.post("/api/login", {
+    headers: await csrf(),
+    form: { username: "employee", password: env.LAB_EMPLOYEE },
+  });
+  assert.equal(login.status(), 204);
+  const contents = Buffer.from(
+    "Fictional Nexus recovery handbook | " + project,
+  );
+  async function upload(visibility) {
+    const response = await nexus.post(
+      "/api/documents?visibility=" + visibility,
+      {
+        headers: { ...(await csrf()), "Idempotency-Key": randomUUID() },
+        multipart: {
+          file: {
+            name: visibility + ".txt",
+            mimeType: "text/plain",
+            buffer:
+              visibility === "PUBLIC"
+                ? contents
+                : Buffer.from("Private fixture"),
+          },
+        },
+      },
+    );
+    assert.equal(response.status(), 201);
+    return response.json();
+  }
+  const restricted = await upload("PRIVATE");
+  const shared = await upload("PUBLIC");
+  const snapshot = () => get(backup, "/api/backup");
+  await until("verified shared snapshot", async () => {
+    const s = await snapshot();
+    return (
+      s.status === "SYNCED" &&
+      s.documents.length === 1 &&
+      s.documents[0].id === shared.id
+    );
+  });
+  const download = (id) => "/api/backup/" + id + "/1/download";
+  assert.deepEqual(
+    await (await backup.get(download(shared.id))).body(),
+    contents,
+  );
+  browser = await chromium.launch({ channel: "chrome" });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1180 },
+  });
+  await page.goto(grafana + "/login");
+  await page.locator("input[name=user]").fill("admin");
+  await page.locator("input[type=password]").fill(env.LAB_GRAFANA);
+  await page.locator("button[type=submit]").first().click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.goto(
+    grafana + "/d/chaosmind/overview?from=now-2m&to=now&refresh=5s",
+  );
+  const dashboards = async (state, stage) => {
+    await until(
+      "Grafana " + stage,
+      async () => {
+        const visible = await page.locator("body").innerText();
+        const cards = visible.split("Service state history")[0];
+        return (
+          cards.includes("Nexus health\n" + state) &&
+          cards.includes("Backup sign-in\nHealthy")
+        );
+      },
+      40000,
+    );
+    // Timeline range queries lag the instant cards by a scrape and refresh.
+    if (stage !== "baseline") {
+      await until(
+        "incident history visible",
+        async () =>
+          (await page.locator("body").innerText())
+            .split("Confirmed incidents")
+            .at(-1)
+            .includes("Open"),
+        20000,
+      );
+      await wait(6000);
+    }
+    await page.screenshot({ path: output + stage + ".png" });
+  };
+  await dashboards("Healthy", "baseline");
+  console.log(
+    "Both targets healthy, shared copy verified. Stopping lab primary only.",
+  );
+  const stop = performance.now();
+  compose("stop", "-t", "10", "primary");
+  const health = await nexus.get("/actuator/health");
+  result.primaryHttp = health.status();
+  assert.equal(health.status(), 503);
+  result.primaryDownloadHttp = (
+    await nexus.get("/api/documents/" + shared.id + "/download")
+  ).status();
+  assert.equal(result.primaryDownloadHttp, 503);
+  const incident = await until("primary incident", async () => {
+    const targets = await status();
+    assert.equal(
+      targets.find((t) => t.target === "backup-login").state,
+      "HEALTHY",
+    );
+    return targets.find((t) => t.target === "nexus-health").active;
+  });
+  result.detectionMs = elapsed(stop);
+  result.incidentId = incident.id;
+  const stale = await until("source unavailable", async () => {
+    const s = await snapshot();
+    return s.status === "SOURCE_UNAVAILABLE" && s;
+  });
+  assert.equal(stale.expired, false);
+  assert.deepEqual(
+    stale.documents.map((d) => d.id),
+    [shared.id],
+  );
+  const startDownload = performance.now();
+  const copy = await backup.get(download(shared.id));
+  result.downloadMs = elapsed(startDownload);
+  assert.equal(copy.status(), 200);
+  assert.deepEqual(await copy.body(), contents);
+  result.sharedBytesMatched = true;
+  result.privateHttp = (await backup.get(download(restricted.id))).status();
+  assert.equal(result.privateHttp, 404);
+  await dashboards("Unavailable", "outage");
+  console.log(
+    "Outage confirmed in Grafana, backup verified. Restarting lab primary.",
+  );
+  const restart = performance.now();
+  compose("start", "primary");
+  await until("original incident resolved", async () => {
+    const events = await incidents();
+    assert.equal(events.length, 1);
+    assert.equal(events[0].id, incident.id);
+    return events[0].resolved;
+  });
+  result.recoveryMs = elapsed(restart);
+  assert.ok((await status()).every((t) => t.state === "HEALTHY"));
+  await until(
+    "resumed synchronization",
+    async () => (await snapshot()).status === "SYNCED",
+  );
+  assert.deepEqual(
+    await (await nexus.get("/api/documents/" + shared.id + "/download")).body(),
+    contents,
+  );
+  await dashboards("Healthy", "recovery");
+  result.incidents = await incidents();
+  assert.equal(result.incidents.length, 1);
+  writeFileSync(output + "result.json", JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result, null, 2));
+  console.log("Evidence:", output);
+}
+try {
+  await run();
+} catch (error) {
+  console.error(
+    error.message
+      .split("\n")[0]
+      .replaceAll(env.LAB_EMPLOYEE, "[redacted]")
+      .replaceAll(env.LAB_GRAFANA, "[redacted]"),
+  );
+  process.exitCode = 1;
+} finally {
+  try {
+    if (browser) await browser.close();
+    await Promise.all(contexts.map((ctx) => ctx.dispose()));
+  } finally {
+    compose("down", "--volumes", "--timeout", "5");
+  }
+}

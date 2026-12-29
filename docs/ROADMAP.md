@@ -3,7 +3,7 @@
 1. Document Service implemented with upload recovery, revision history and keyed retries. Crash testing remains open.
 2. Nexus local portal implemented with identity, document permissions, employee profiles and leave decisions. One Spring Boot deployment.
 3. Independent snapshots, criticality and update scoring, search, downloads and synthetic policy comparisons implemented. Source privilege isolation remains open.
-4. Active. Local probes, deterministic incidents, recovery, Prometheus scraping and Grafana panels verified. Test loss of monitoring, then add tracing and controlled failure scenarios.
+4. Active. Local probes, incident recovery, Grafana and the isolated primary PostgreSQL outage exercise verified. Next test loss of monitoring and object storage, then add tracing.
 5. Read-only investigation with baseline comparisons.
 6. Authorized retrieval and downtime assistance.
 7. Durable deferred requests, revalidation and idempotent recovery.

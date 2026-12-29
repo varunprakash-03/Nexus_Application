@@ -14,12 +14,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class DetectorTests {
+    private IncidentDetector detector(Probe probe, SimpleMeterRegistry metrics) {
+        return new IncidentDetector(probe, metrics, URI.create("http://nexus/health"), URI.create("http://backup/login"));
+    }
+
     @Test
     void metricsSeparateAnUnobservedTargetFromADeadOne() throws Exception {
         var probe = mock(Probe.class);
         when(probe.check(any(), eq(true))).thenReturn(UNREACHABLE, UNREACHABLE, UNREACHABLE, OK, OK, OK);
         var metrics = new SimpleMeterRegistry();
-        var detector = new IncidentDetector(probe, metrics);
+        var detector = detector(probe, metrics);
         var state = metrics.get("chaosmind.probe.state").tag("target","nexus-health").gauge();
         assertEquals(0, state.value());
         for (int expected : new int[]{2, 2, 3, 4, 4, 1}) {
@@ -46,7 +50,7 @@ class DetectorTests {
                 OK, INVALID, OK, DOWN, OK, OK, OK);
         when(probe.check(any(),eq(false))).thenReturn(OK);
         var metrics = new SimpleMeterRegistry();
-        var detector = new IncidentDetector(probe, metrics);
+        var detector = detector(probe, metrics);
         detector.checkBackup();
         detector.checkNexus();
         detector.checkNexus();
