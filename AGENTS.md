@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For multi-application monitoring read ADR 0015. Registration is operator-only. Keep probes on loopback, scope all reads by application and preserve Nexus as the default. Application names are not authorization. Keep Gemini Free Tier replay restricted to Nexus lab evidence.
 For MCP read ADR 0013. Keep stdio local and tool inputs closed. Use only allowlisted investigator reads and typed results. Run mcp.ps1 -Test and mcp.ps1 -Check against the history-enabled port. Keep model calls and secrets outside MCP.
 For archive work read ADR 0012. Keep history separate from application stores, preserve active-only incident semantics and run investigator.ps1 -TestHistory with temporary PostgreSQL tables. Never replay provider calls during import.
 For Phase 5 read ADRs 0010, 0011 and 0014. Use investigator.ps1 -Test with the locked Python 3.12 environment. Keep queries fixed and read-only and default assessments labeled mock. Treat evidence as untrusted. Never send raw logs or credentials to a model. Hosted reviews require operator replay and confirmed Gemini Free Tier only. No paid providers or retries. Tests use simulated providers.

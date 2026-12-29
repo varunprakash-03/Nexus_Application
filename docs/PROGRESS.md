@@ -119,3 +119,11 @@ Six local adapter tests passed. An SDK client launched the server over stdio, di
 ## Phase 5.5 · Free Tier tool selection
 
 Paid replay disabled. Both simulated Gemini choices succeeded through the local MCP server and the saved storage incident. The investigator suite passed 24 tests, including mismatched evidence, unexpected arguments, missing consent and quota exhaustion. Six MCP adapter and three PostgreSQL tests passed. Preview performs local reads only. No live Gemini tool selection was performed. See [ADR 0014](adr/0014-gemini-mcp.md).
+
+The operator subsequently reported a live accepted storage finding through get_investigation_report. The two Gemini requests used 172 input and 27 output tokens.
+
+## Phase 5.6 · Multi-application monitoring
+
+The local registry and per-application reads are running on 18087. Migration preserved 13 incidents, three investigations and two reviews. The older service on 18086 was left running. Five PostgreSQL tests, 27 investigator tests and eight MCP tests passed. The seven-tool stdio check passed against the updated server. The Nexus preview sent zero provider requests.
+
+A temporary fictional orders service exercised 200, 503, redirect, recovery, pause, resume and automatic sampling. Tests advanced observation times to exercise streaks without waiting for real polling intervals. A different application could not retrieve an incident or report under the wrong name. No extra persistent service was registered. Monitoring additional apps currently covers HTTP status only. See [ADR 0015](adr/0015-application-monitoring.md).

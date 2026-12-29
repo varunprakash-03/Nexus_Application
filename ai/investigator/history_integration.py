@@ -1,5 +1,9 @@
 """Exercise real PostgreSQL with session-local tables and synthetic events only."""
 from contextlib import contextmanager
+import asyncio
+from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +18,7 @@ from history import DDL, History, connect, save_event
 from investigator import Incident, create_app
 from providers import Review
 from replay import archive_review
+import applications
 
 
 class HistoryTests(unittest.TestCase):
@@ -106,3 +111,80 @@ class HistoryTests(unittest.TestCase):
         with self.assertLogs("uvicorn.error", level="WARNING"):
             self.history.refresh()
         self.assertEqual(self.history.incidents(), [])
+
+    def test_http_application_lifecycle_and_scope(self):
+        class FictionalOrders(BaseHTTPRequestHandler):
+            status = 200
+
+            def do_GET(self):
+                self.send_response(self.status if self.path == "/ready" else 404)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), FictionalOrders)
+        self.addCleanup(server.server_close)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        app = applications.Endpoint(name="orders", port=server.server_port, path="/ready")
+        with self.history.connect() as db:
+            applications.register(db, app)
+            save_event(db, self.event)
+        with self.assertRaises(ValueError), self.history.connect() as db:
+            applications.register(db, app)
+        now = datetime.now(UTC) - timedelta(seconds=45)
+
+        def sample(status):
+            nonlocal now
+            now += timedelta(seconds=5)
+            FictionalOrders.status = status
+            observed = asyncio.run(applications.probe(app))
+            with self.history.connect() as db:
+                applications.observe(db, app, observed, now)
+
+        for status in (200, 503, 503):
+            sample(status)
+        self.assertEqual(self.client.get("/incidents?application=orders").json(), [])
+        sample(503)
+        sample(503)
+        incident, = self.client.get("/incidents?application=orders").json()
+        self.assertEqual(incident["target"], "http-health")
+        self.assertEqual(self.client.get("/incidents/" + incident["id"]).status_code, 404)
+        self.assertEqual(self.client.get(f"/incidents/{self.event.id}?application=orders").status_code, 404)
+        self.assertEqual(self.client.get("/incidents/history?application=missing").status_code, 404)
+        self.assertEqual(self.client.get("/incidents/history").json()[0]["id"], str(self.event.id))
+        report, = self.client.get("/investigations/history?application=orders").json()
+        self.assertEqual(report["evidence"]["baseline"], {"http-health": "healthy"})
+        self.assertEqual(self.client.get("/investigations/" + report["id"]).status_code, 404)
+        self.assertEqual(self.client.get("/investigations/history").json(), [])
+        for status in (200, 200, 302, 200, 200):
+            sample(status)
+        self.assertEqual(len(self.client.get("/incidents?application=orders").json()), 1)
+        sample(200)
+        self.assertEqual(self.client.get("/incidents?application=orders").json(), [])
+        resolved, = self.client.get("/incidents/history?application=orders").json()
+        self.assertEqual(incident["id"], resolved["id"])
+        self.assertTrue(resolved["resolved"])
+        with self.history.connect() as db:
+            applications.enable(db, "orders", False)
+        self.assertFalse(applications.endpoints(self.history.connect))
+        self.assertEqual(self.client.get("/applications").json()[1]["state"], "paused")
+        with self.history.connect() as db:
+            applications.enable(db, "orders", True)
+        asyncio.run(applications.sample(self.history.connect))
+        status = self.client.get("/applications").json()[1]
+        self.assertEqual((status["application"], status["signal"], status["state"]), ("orders", "ok", "healthy"))
+
+    def test_stale_and_missing_baselines(self):
+        app = applications.Endpoint(name="store", port=18232)
+        now = datetime.now(UTC) - timedelta(seconds=90)
+        with self.history.connect() as db:
+            applications.register(db, app)
+            for second in (0, 5, 10, 50, 55, 60):
+                applications.observe(db, app, "ok" if second == 0 else "unreachable",
+                                     now + timedelta(seconds=second))
+            self.assertEqual(applications.listing(db)[1].state, "unknown")
+        report, = self.history.reports(application="store")
+        self.assertEqual(report["evidence"]["baseline"], {})
+        self.assertEqual(report["evidence"]["signal"], "unreachable")

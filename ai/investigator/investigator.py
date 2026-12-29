@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from providers import Reading, Review, Snapshot, SPAN, Target, WARNING, review
+from applications import Name
 
 STATES = {"0": "unknown", "1": "healthy", "2": "degraded", "3": "unavailable", "4": "recovering"}
 PROBES = (
@@ -23,8 +24,9 @@ ERRORS = (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, Attribut
 
 
 class Incident(BaseModel):
+    application: Name = "nexus"
     id: UUID
-    target: Target
+    target: Target | Literal["http-health"]
     firstFailure: AwareDatetime
     detected: AwareDatetime
     resolved: AwareDatetime | None = None
@@ -72,8 +74,11 @@ class Sources:
 
     def events(self):
         try:
-            return TypeAdapter(list[Incident]).validate_python(
+            events = TypeAdapter(list[Incident]).validate_python(
                 self.read(self.detector + "/api/incidents"))
+            if any(i.application != "nexus" or i.target == "http-health" for i in events):
+                raise ValueError
+            return events
         except ERRORS:
             raise HTTPException(503, "Detector evidence unavailable") from None
 
@@ -186,12 +191,18 @@ def create_app(source, ollama=None, history=None):
     graph = workflow(source, ollama)
 
     @api.get("/incidents")
-    def active() -> list[Incident]:
+    def active(application: Name = "nexus") -> list[Incident]:
         """Only currently open development incidents. Use /incidents/history for archived lab runs."""
+        if application != "nexus":
+            if not history:
+                raise HTTPException(404, "Unknown application")
+            return history.active(application)
         return source.active()
 
     @api.post("/investigations/{incident_id}")
-    def investigate(incident_id: UUID, request: Request) -> Report:
+    def investigate(incident_id: UUID, request: Request, application: Name = "nexus") -> Report:
+        if application != "nexus":
+            raise HTTPException(400, "HTTP probe reports are created automatically. Use /investigations/history.")
         incident = next((i for i in source.active() if i.id == incident_id), None)
         if not incident:
             raise HTTPException(404, "Active incident not found")

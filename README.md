@@ -1,5 +1,23 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 5.6 · Monitor another local application
+
+Use Windows PowerShell, Docker Desktop, uv and Python 3.12. Start one history-enabled investigator with `.\investigator.ps1 -Port 18087` if it is not already running. The existing Nexus detector remains independent. Check [registered applications](http://127.0.0.1:18087/applications) or open [Swagger](http://127.0.0.1:18087/docs).
+
+For example, if your fictional orders service already responds at `http://127.0.0.1:8050/ready`, register it once from a second terminal. Substitute your own service name, port and safe, read-only health path. Registration does not start the application.
+
+```powershell
+.\investigator.ps1 -Action register -Application orders -HealthPort 8050 -HealthPath /ready
+Invoke-RestMethod http://127.0.0.1:18087/applications
+Invoke-RestMethod 'http://127.0.0.1:18087/incidents?application=orders'
+Invoke-RestMethod 'http://127.0.0.1:18087/incidents/history?application=orders'
+Invoke-RestMethod 'http://127.0.0.1:18087/investigations/history?application=orders'
+```
+
+The registry persists across restarts. Use `.\investigator.ps1 -Action pause -Application orders` or `.\investigator.ps1 -Action resume -Application orders` to control checks. Omitting application on a read selects nexus. Add the same query parameter to detail lookups. Three consecutive failed HTTP checks open an incident and save a local report. Three successes confirm recovery. No Gemini call is made. The extra monitors use status codes only. [Health rules, security scope and limitations](docs/adr/0015-application-monitoring.md)
+
+To try the isolated orders example without registering anything in your archive, run `.\investigator.ps1 -TestHistory`. The test creates a temporary loopback HTTP service and PostgreSQL temporary tables.
+
 ## Phase 5.5 · Gemini Free Tier with MCP
 
 Start the history-enabled investigator and select a completed storage investigation. If it already runs on port 18087, keep it running. Use the same port below. See the setup and storage exercise further down for a fresh checkout.
@@ -47,6 +65,7 @@ The first line is the command. The remaining three lines are separate arguments.
 
 | Tool | Example input |
 |---|---|
+| `list_applications` | `{}` |
 | `get_active_incidents` | `{}` |
 | `get_incident_history` | `{"origin":"lab","target":"object-storage","limit":5}` |
 | `get_incident_details` | `{"incident_id":"<incident UUID>"}` |
@@ -54,7 +73,7 @@ The first line is the command. The remaining three lines are separate arguments.
 | `get_investigation_report` | `{"investigation_id":"<investigation UUID>"}` |
 | `compare_baseline` | `{"investigation_id":"<investigation UUID>"}` |
 
-Try asking your client to find the most recent archived storage incident with a report, compare its probes and identify any prior provider review. Use history for resolved lab incidents. No tool starts a model request or changes application state. [MCP design and limits](docs/adr/0013-mcp.md)
+All six incident and report tools accept an optional application field. For example, call `get_incident_history` with `{"application":"orders","target":"http-health"}`. Try asking your client to find the most recent archived Nexus storage incident with a report, compare its probes and identify any prior provider review. Use history for resolved lab incidents. No tool starts a model request or changes application state. [MCP design and limits](docs/adr/0013-mcp.md)
 
 ## Phase 5 · Read-only investigation demo
 

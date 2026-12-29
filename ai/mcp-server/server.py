@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
@@ -11,7 +11,8 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter
 
-Target = Literal["object-storage", "nexus-health", "backup-login"]
+Target = Literal["object-storage", "nexus-health", "backup-login", "http-health"]
+Name = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,31}$")]
 Origin = Literal["lab", "development"]
 Reading = Literal["unknown", "healthy", "degraded", "unavailable", "recovering"]
 MAX_BYTES = 512 * 1024
@@ -23,7 +24,11 @@ class Empty(BaseModel, extra="forbid"):
     pass
 
 
-class Page(Empty):
+class Scope(Empty):
+    application: Name = "nexus"
+
+
+class Page(Scope):
     limit: int = Field(default=10, strict=True, ge=1, le=25)
     offset: int = Field(default=0, strict=True, ge=0, le=100000)
 
@@ -37,16 +42,24 @@ class ReportFilter(Page):
     incident_id: UUID | None = None
 
 
-class IncidentKey(Empty):
+class IncidentKey(Scope):
     incident_id: UUID
 
 
-class ReportKey(Empty):
+class ReportKey(Scope):
     investigation_id: UUID
 
 
 # Project only typed fields. In particular, drop prompts, free text and raw telemetry.
+class Application(BaseModel):
+    application: Name
+    state: Literal["external", "paused", "unknown", "healthy", "degraded", "unavailable", "recovering"]
+    checked: AwareDatetime | None
+    signal: Literal["ok", "server-error", "unreachable", "invalid"] | None
+
+
 class Incident(BaseModel):
+    application: Name
     id: UUID
     target: Target
     firstFailure: AwareDatetime
@@ -67,6 +80,13 @@ class Evidence(BaseModel):
     span: bool = Field(strict=True)
 
 
+class HttpEvidence(BaseModel):
+    target: Literal["http-health"]
+    baseline: dict[Literal["http-health"], Literal["healthy"]]
+    current: dict[Literal["http-health"], Literal["unavailable"]]
+    signal: Literal["server-error", "unreachable"]
+
+
 class Verdict(BaseModel):
     provider: Literal["gemini", "openai", "ollama"]
     status: Literal["accepted", "unsupported", "unavailable"]
@@ -79,6 +99,7 @@ class Review(BaseModel):
 
 
 class Summary(BaseModel):
+    application: Name
     id: UUID
     incident_id: UUID
     origin: Origin
@@ -88,14 +109,16 @@ class Summary(BaseModel):
 
 
 class Report(Summary):
-    evidence: Evidence
+    evidence: Evidence | HttpEvidence
     assessment: Literal["Nexus lost bucket access.", "Nexus health checks failed.",
-                        "Backup sign-in checks failed.", "Insufficient evidence of an isolated ongoing failure."]
+                        "Backup sign-in checks failed.", "Insufficient evidence of an isolated ongoing failure.",
+                        "The application health endpoint failed three consecutive checks."]
     reviews: list[Review] = Field(max_length=100)
 
 
 TOOLS = {
-    "get_active_incidents": (Empty, "List open development incidents only. An empty list says nothing about history."),
+    "list_applications": (Empty, "List registered application names and HTTP monitor state. Nexus uses an external detector."),
+    "get_active_incidents": (Scope, "List open incidents for one application. Defaults to nexus."),
     "get_incident_history": (IncidentFilter, "Page through archived incidents. Use origin lab for outage exercises."),
     "get_incident_details": (IncidentKey, "Read an archived incident and its linked investigation IDs."),
     "get_investigation_history": (ReportFilter, "List saved investigation summaries, optionally for one incident."),
@@ -107,13 +130,14 @@ TOOLS = {
 def compare(report):
     readings = report.evidence
     changes = {}
-    for target in ("nexus-health", "object-storage", "backup-login"):
+    targets = ("nexus-health", "object-storage", "backup-login") if report.application == "nexus" else ("http-health",)
+    for target in targets:
         before = readings.baseline.get(target)
         during = readings.current.get(target)
         changes[target] = {"baseline": before, "during": during,
                            "changed": None if None in (before, during) else before != during}
     return {"investigation_id": str(report.id), "incident_id": str(report.incident_id),
-            "origin": report.origin, "readings": changes}
+            "origin": report.origin, "application": report.application, "readings": changes}
 
 
 class Gateway:
@@ -141,25 +165,29 @@ class Gateway:
 
     async def invoke(self, name, arguments):
         values = TOOLS[name][0].model_validate(arguments).model_dump(mode="json", exclude_none=True)
+        if name == "list_applications":
+            apps = await self.get("/applications", list[Application])
+            return {"applications": [app.model_dump(mode="json") for app in apps]}
+        scope = {"application": values["application"]}
         if name == "get_active_incidents":
-            events = await self.get("/incidents", list[Incident])
-            if len(events) > 3 or any(event.resolved for event in events):
+            events = await self.get("/incidents", list[Incident], scope)
+            if len(events) > 3 or any(event.resolved or event.application != scope["application"] for event in events):
                 raise ValueError
             return {"incidents": [event.model_dump(mode="json") for event in events]}
         if name in ("get_incident_history", "get_investigation_history"):
             key, schema = ("incidents", list[Archived]) if name == "get_incident_history" else (
                 "investigations", list[Summary])
             rows = await self.get(f"/{key}/history", schema, values)
-            if len(rows) > values["limit"]:
+            if len(rows) > values["limit"] or any(row.application != scope["application"] for row in rows):
                 raise ValueError
             return {key: [row.model_dump(mode="json") for row in rows]}
         if name == "get_incident_details":
-            item = await self.get("/incidents/" + values["incident_id"], Archived)
-            if str(item.id) != values["incident_id"]:
+            item = await self.get("/incidents/" + values["incident_id"], Archived, scope)
+            if str(item.id) != values["incident_id"] or item.application != scope["application"]:
                 raise ValueError
             return item.model_dump(mode="json")
-        report = await self.get("/investigations/" + values["investigation_id"], Report)
-        if str(report.id) != values["investigation_id"]:
+        report = await self.get("/investigations/" + values["investigation_id"], Report, scope)
+        if str(report.id) != values["investigation_id"] or report.application != scope["application"]:
             raise ValueError
         return compare(report) if name == "compare_baseline" else report.model_dump(mode="json")
 

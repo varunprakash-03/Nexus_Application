@@ -15,7 +15,7 @@ async def verify(port):
         await session.initialize()
         tools = (await session.list_tools()).tools
         assert {t.name for t in tools} == {
-            "get_active_incidents", "get_incident_history", "get_incident_details",
+            "list_applications", "get_active_incidents", "get_incident_history", "get_incident_details",
             "get_investigation_history", "get_investigation_report", "compare_baseline"}
         assert all(t.annotations.readOnlyHint and not t.annotations.destructiveHint for t in tools)
 
@@ -25,6 +25,8 @@ async def verify(port):
                 raise RuntimeError(name + ": " + result.content[0].text)
             return result.structuredContent
 
+        apps = await call("list_applications")
+        assert any(row["application"] == "nexus" for row in apps["applications"])
         active = await call("get_active_incidents")
         history = await call("get_incident_history", origin="lab", limit=25)
         summaries = await call("get_investigation_history", limit=25)
@@ -47,7 +49,7 @@ async def verify(port):
                            ("start_investigation", {})]:
             result = await session.call_tool(name, args)
             assert result.isError and "private-marker" not in str(result.content)
-        print("Six read tools verified. Four disallowed calls rejected.")
+        print("Seven read tools verified. Four disallowed calls rejected.")
 
 
 if __name__ == "__main__":

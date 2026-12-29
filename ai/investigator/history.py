@@ -18,6 +18,8 @@ from pydantic import BaseModel
 
 from investigator import Incident, Report, Sources, assessment, create_app, snapshot
 from providers import MODELS, Review, Snapshot, Target
+import applications
+from applications import Application, HttpEvidence, Name
 
 ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "frontend/employee-portal/test-results"
@@ -41,13 +43,14 @@ class ArchivedReview(BaseModel):
 
 
 class ArchivedInvestigation(BaseModel):
+    application: Name
     id: UUID
     incident_id: UUID
     origin: Origin
     detected: datetime
     resolved: datetime | None
     saved_at: datetime
-    evidence: Snapshot
+    evidence: Snapshot | HttpEvidence
     assessment: str
     next_check: str
     reviews: list[ArchivedReview]
@@ -61,12 +64,14 @@ def connect():
 
 
 def save_event(db, incident, project=None):
+    if incident.application != "nexus" or incident.target == "http-health":
+        raise ValueError("Only Nexus events can enter this importer")
     origin = "lab" if project else "development"
     row = db.execute("""
         INSERT INTO incidents AS i (id,origin,project,target,first_failure,detected,resolved)
         VALUES (%s,%s,%s,%s,%s,%s,%s)
         ON CONFLICT (id) DO UPDATE SET resolved=COALESCE(i.resolved, EXCLUDED.resolved)
-        WHERE i.origin=EXCLUDED.origin AND i.project IS NOT DISTINCT FROM EXCLUDED.project
+        WHERE i.application='nexus' AND i.origin=EXCLUDED.origin AND i.project IS NOT DISTINCT FROM EXCLUDED.project
           AND i.target=EXCLUDED.target AND i.detected=EXCLUDED.detected
           AND i.first_failure=EXCLUDED.first_failure
         RETURNING id""", (incident.id, origin, project, incident.target, incident.firstFailure,
@@ -171,12 +176,23 @@ class History:
                     except (psycopg.Error, ValueError, OSError):
                         log.warning("History refresh failed. Retrying on the next poll.")
 
-        task = asyncio.create_task(collect())
+        async def monitor():
+            while not stop.is_set():
+                try:
+                    await applications.sample(self.connect)
+                except (psycopg.Error, ValueError, OSError):
+                    log.warning("Application sampling failed.")
+                try:
+                    await asyncio.wait_for(stop.wait(), 5)
+                except TimeoutError:
+                    continue
+
+        tasks = [asyncio.create_task(collect()), asyncio.create_task(monitor())]
         try:
             yield
         finally:
             stop.set()
-            await task
+            await asyncio.gather(*tasks)
 
     def save_live(self, report):
         report_id = uuid4()
@@ -187,57 +203,76 @@ class History:
                 save_review(db, uuid4(), report_id, "live", report.provider_review)
         return report_id
 
-    def incidents(self, incident_id=None, origin=None, target=None, limit=50, offset=0):
+    def active(self, application):
         with self.connect() as db:
+            applications.require(db, application)
+            return db.execute("""SELECT application,id,target,first_failure AS "firstFailure",detected,resolved
+                                 FROM incidents WHERE application=%s AND resolved IS NULL""",
+                              (application,)).fetchall()
+
+    def incidents(self, incident_id=None, origin=None, target=None, limit=50, offset=0, application="nexus"):
+        with self.connect() as db:
+            applications.require(db, application)
             return db.execute("""
-                SELECT i.id, origin, project, target, first_failure AS "firstFailure", detected, resolved,
+                SELECT i.application,i.id, origin, project, target, first_failure AS "firstFailure", detected, resolved,
                     ARRAY(SELECT id FROM investigations WHERE incident_id=i.id ORDER BY saved_at DESC) AS investigations
-                FROM incidents i WHERE (%(id)s::uuid IS NULL OR i.id=%(id)s)
+                FROM incidents i WHERE i.application=%(application)s AND (%(id)s::uuid IS NULL OR i.id=%(id)s)
                     AND (%(origin)s::text IS NULL OR origin=%(origin)s)
                     AND (%(target)s::text IS NULL OR target=%(target)s)
                 ORDER BY detected DESC,i.id LIMIT %(limit)s OFFSET %(offset)s""",
-                dict(id=incident_id, origin=origin, target=target, limit=limit, offset=offset)).fetchall()
+                dict(application=application,id=incident_id, origin=origin, target=target, limit=limit, offset=offset)).fetchall()
 
-    def reports(self, report_id=None, incident_id=None, limit=50, offset=0):
+    def reports(self, report_id=None, incident_id=None, limit=50, offset=0, application="nexus"):
         with self.connect() as db:
+            applications.require(db, application)
             rows = db.execute("""
-                SELECT r.id,r.incident_id,i.origin,i.detected,i.resolved,r.saved_at,r.evidence,
+                SELECT i.application,r.id,r.incident_id,i.origin,i.detected,i.resolved,r.saved_at,r.evidence,
                     COALESCE((SELECT jsonb_agg(to_jsonb(v) ORDER BY v.saved_at) FROM reviews v
                               WHERE v.investigation_id=r.id),'[]') AS reviews
                 FROM investigations r JOIN incidents i ON i.id=r.incident_id
-                WHERE (%(id)s::uuid IS NULL OR r.id=%(id)s)
+                WHERE i.application=%(application)s AND (%(id)s::uuid IS NULL OR r.id=%(id)s)
                     AND (%(incident)s::uuid IS NULL OR i.id=%(incident)s)
                 ORDER BY i.detected DESC,r.saved_at DESC,r.id LIMIT %(limit)s OFFSET %(offset)s""",
-                dict(id=report_id, incident=incident_id, limit=limit, offset=offset)).fetchall()
+                dict(application=application,id=report_id, incident=incident_id, limit=limit, offset=offset)).fetchall()
         for row in rows:
-            row["assessment"], row["next_check"] = assessment(Snapshot.model_validate(row["evidence"]))
+            if application == "nexus":
+                row["assessment"], row["next_check"] = assessment(Snapshot.model_validate(row["evidence"]))
+            else:
+                row["assessment"] = applications.HTTP_ASSESSMENT
+                row["next_check"] = "Check the application process and its health route."
         return rows
 
     def register(self, api):
+        @api.get("/applications")
+        def registered() -> list[Application]:
+            with self.connect() as db:
+                return applications.listing(db)
+
         @api.exception_handler(psycopg.Error)
         async def unavailable(request, exc):
             return JSONResponse(status_code=503, content={"detail": "History database unavailable"})
 
         @api.get("/incidents/history")
-        def incidents(origin: Origin | None = None, target: Target | None = None,
+        def incidents(application: Name = "nexus", origin: Origin | None = None,
+                      target: Target | Literal["http-health"] | None = None,
                       limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)) -> list[ArchivedIncident]:
-            return self.incidents(origin=origin, target=target, limit=limit, offset=offset)
+            return self.incidents(application=application, origin=origin, target=target, limit=limit, offset=offset)
 
         @api.get("/incidents/{incident_id}")
-        def incident(incident_id: UUID) -> ArchivedIncident:
-            rows = self.incidents(incident_id)
+        def incident(incident_id: UUID, application: Name = "nexus") -> ArchivedIncident:
+            rows = self.incidents(incident_id, application=application)
             if not rows:
                 raise HTTPException(404, "Incident not archived")
             return rows[0]
 
         @api.get("/investigations/history")
-        def reports(incident_id: UUID | None = None, limit: int = Query(50, ge=1, le=100),
+        def reports(application: Name = "nexus", incident_id: UUID | None = None, limit: int = Query(50, ge=1, le=100),
                     offset: int = Query(0, ge=0)) -> list[ArchivedInvestigation]:
-            return self.reports(incident_id=incident_id, limit=limit, offset=offset)
+            return self.reports(application=application,incident_id=incident_id, limit=limit, offset=offset)
 
         @api.get("/investigations/{investigation_id}")
-        def report(investigation_id: UUID) -> ArchivedInvestigation:
-            rows = self.reports(investigation_id)
+        def report(investigation_id: UUID, application: Name = "nexus") -> ArchivedInvestigation:
+            rows = self.reports(investigation_id, application=application)
             if not rows:
                 raise HTTPException(404, "Investigation not archived")
             return rows[0]

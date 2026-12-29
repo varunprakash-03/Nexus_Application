@@ -18,13 +18,14 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.gateway = Gateway(18087, httpx.MockTransport(handler))
         self.id = str(uuid4())
         self.incident = {
+            "application": "nexus",
             "id": self.id, "target": "object-storage", "origin": "lab", "investigations": [],
             "firstFailure": "2026-01-01T10:00:00Z", "detected": "2026-01-01T10:00:12Z",
             "resolved": "2026-01-01T10:00:34Z",
         }
 
     async def test_fixed_route_and_page_bounds(self):
-        args = {"origin": "lab", "target": "object-storage", "limit": 5, "offset": 2}
+        args = {"application": "nexus", "origin": "lab", "target": "object-storage", "limit": 5, "offset": 2}
         await self.gateway.invoke("get_incident_history", args)
         request, = self.requests
         self.assertEqual(request.method, "GET")
@@ -42,6 +43,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             ("get_incident_history", {"limit": True}),
             ("get_incident_history", {"offset": -1}),
             ("get_incident_history", {"origin": "other"}),
+            ("get_incident_history", {"application": "../nexus"}),
             ("get_active_incidents", {"url": "http://example.invalid"}),
             ("get_incident_details", {"incident_id": "../incidents"}),
             ("get_investigation_report", {"investigation_id": self.id, "query": "anything"}),
@@ -56,6 +58,28 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(httpx.HTTPStatusError):
             await self.gateway.invoke("get_active_incidents", {})
         self.assertEqual(len(self.requests), 1)
+
+    async def test_reject_wrong_application(self):
+        self.response = httpx.Response(200, json=self.incident)
+        with self.assertRaises(ValueError):
+            await self.gateway.invoke("get_incident_details", {"application": "orders", "incident_id": self.id})
+        self.assertEqual(self.requests[0].url.params["application"], "orders")
+        self.response = httpx.Response(200, json=[self.incident])
+        with self.assertRaises(ValueError):
+            await self.gateway.invoke("get_incident_history", {"application": "orders"})
+
+    async def test_http_application_comparison(self):
+        self.response = httpx.Response(200, json={
+            "application": "orders", "id": self.id, "incident_id": str(uuid4()), "origin": "development",
+            "detected": self.incident["detected"], "resolved": None, "saved_at": self.incident["detected"],
+            "reviews": [], "assessment": "The application health endpoint failed three consecutive checks.",
+            "evidence": {"target": "http-health", "signal": "server-error",
+                         "baseline": {}, "current": {"http-health": "unavailable"}},
+        })
+        result = await self.gateway.invoke("compare_baseline", {"application": "orders", "investigation_id": self.id})
+        self.assertEqual(result["application"], "orders")
+        self.assertEqual(list(result["readings"]), ["http-health"])
+        self.assertIsNone(result["readings"]["http-health"]["changed"])
 
     async def test_no_unexpected_fields_or_resolved_active(self):
         self.response = httpx.Response(200, json=[dict(self.incident, raw_log="private marker")])
@@ -75,6 +99,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_compare_preserves_unknowns(self):
         self.response = httpx.Response(200, json={
+            "application": "nexus",
             "id": self.id, "incident_id": str(uuid4()), "origin": "lab",
             "detected": self.incident["detected"], "resolved": self.incident["resolved"],
             "saved_at": self.incident["resolved"], "reviews": [],
