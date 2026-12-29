@@ -13,6 +13,22 @@ Open `investigation.html` in the evidence folder printed at completion. Keep it 
 
 For a separate development session, start `.\investigator.ps1`. Open [local API docs](http://127.0.0.1:18086/docs). With the detector and Prometheus running, use `GET /incidents` and send `{}` to `POST /investigations/{incident_id}` for an active UUID. An empty list is expected when healthy. The standalone service uses metrics only. Loki and Tempo remain inside the optional lab. Keep the unauthenticated service on loopback. Stop it with Ctrl+C. [Workflow, evidence limits and evaluation](docs/adr/0010-investigator.md)
 
+### Optional model review
+
+After the demo, select the saved evidence. Run the following from the repository root.
+
+```powershell
+$report = Get-ChildItem frontend/employee-portal/test-results/cm-lab-*/investigation.html |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$result = Join-Path $report.DirectoryName 'result.json'
+```
+
+With Ollama running locally and `llama3.2:3b` installed, run `.\investigator.ps1 -Replay $result -Provider ollama`. Alternatively start the API with `.\investigator.ps1 -Ollama` instead of the default launcher to include a local review of new incidents. Only one server may bind port 18086.
+
+OpenAI replay sends normalized fictional telemetry to the hosted provider and incurs API charges. Only if you intend to pay, supply `OPENAI_API_KEY` through your environment and run `.\investigator.ps1 -Replay $result -Provider openai -AllowPaid`. The conservative $0.01 estimate applies per invocation. It cannot guarantee billing. Never put a key in a command, screenshot, report or committed file.
+
+Read the separate review status, finding, tool sequence and token totals. Only an accepted review exits successfully. An accepted finding of `insufficient` is an abstention. [Provider limits and data flow](docs/adr/0011-model-review.md)
+
 ## Phase 4.3 · Reproduce a monitoring, storage or database outage
 
 From Windows PowerShell at the repository root with Docker Desktop, Chrome, Java 21, portal dependencies and a continuity JAR, choose one exercise.

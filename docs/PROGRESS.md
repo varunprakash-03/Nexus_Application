@@ -95,3 +95,7 @@ After the runner restarted the detector, the scrape and three healthy cards retu
 On 2026-12-29 six FastAPI tests passed. Two disposable SeaweedFS exercises returned the expected mock assessment with healthy and unavailable Prometheus readings, a Loki warning and a matching Tempo 503. Both recovered. The second run saved the offline report automatically. Chrome checked the report layout and outage image link at 375 and 1280 pixels. The standalone docs and incident list returned HTTP 200.
 
 The local workflow uses a single pre-failure reading and fixed rules. No external model was called. These exercises verify telemetry integration only. Provider selection, usage controls, model tool calling and independent evaluation remain open. See [ADR 0010](adr/0010-investigator.md).
+
+## Phase 5.2 · Optional provider reviews
+
+Thirteen tests passed, including rejection of unapproved spending, unsupported diagnoses and invalid tool calls. A saved SeaweedFS incident exercised both replay adapters using simulated HTTP responses. The launcher rejected OpenAI without the paid opt-in. Ollama was unavailable on loopback. No live inference, paid call or accuracy measurement occurred. See [ADR 0011](adr/0011-model-review.md).

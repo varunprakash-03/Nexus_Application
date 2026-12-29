@@ -10,7 +10,8 @@ from langsmith import tracing_context
 from pydantic import AwareDatetime, BaseModel, Field, TypeAdapter
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-Target = Literal["object-storage", "nexus-health", "backup-login"]
+from providers import Reading, Review, Snapshot, SPAN, Target, WARNING, review
+
 STATES = {"0": "unknown", "1": "healthy", "2": "degraded", "3": "unavailable", "4": "recovering"}
 PROBES = (
     'chaosmind_probe_state{job="incident-detector"} '
@@ -36,12 +37,13 @@ class Request(BaseModel, extra="forbid"):
 class Report(BaseModel):
     incident: Incident
     model: Literal["mock"] = "mock"
-    baseline: dict[Target, str]
-    current: dict[Target, str]
+    baseline: dict[Target, Reading]
+    current: dict[Target, Reading]
     evidence: list[str]
     limitations: list[str]
     assessment: str
     next_check: str
+    provider_review: Review | None = None
     trace_id: str | None = None
 
 
@@ -110,7 +112,12 @@ class Sources:
         return False
 
 
-def workflow(source):
+def snapshot(incident, baseline, current, evidence):
+    return Snapshot(target=incident.target, baseline=baseline, current=current,
+                    warning=WARNING in evidence, span=WARNING in evidence and SPAN in evidence)
+
+
+def workflow(source, ollama=None):
     def metrics(state):
         incident = state["incident"]
         result = {"limitations": [], "evidence": []}
@@ -135,41 +142,41 @@ def workflow(source):
             elif not source.warning(state["incident"], trace):
                 gaps.append("No matching object read warning in the incident window.")
             else:
-                evidence.append("Loki: Nexus reported a document object read failure.")
+                evidence.append(WARNING)
                 if source.failed_span(trace):
-                    evidence.append("Tempo: Nexus returned HTTP 503 in the same trace.")
+                    evidence.append(SPAN)
                 else:
                     gaps.append("No matching Nexus HTTP 503 span.")
         except ERRORS:
             gaps.append("Log or trace query unavailable.")
         return {"evidence": evidence, "limitations": gaps}
 
-    def mock_model(state):
+    def assess(state):
         target = state["incident"].target
-        current = state["current"]
+        observed = snapshot(state["incident"], state["baseline"], state["current"], state["evidence"])
         assessment = "Insufficient evidence of an isolated ongoing failure."
         check = "Verify detector reachability, scrape freshness and dependencies."
-        if (len(current) == 3 and current[target] == "unavailable"
-                and state["baseline"].get(target) == "healthy"
-                and all(v == "healthy" for k, v in current.items() if k != target)):
+        if observed.supported() == target:
             assessment, check = {
                 "object-storage": ("Nexus lost bucket access.", "Check storage reachability and bucket permissions."),
                 "nexus-health": ("Nexus health checks failed.", "Inspect Nexus health and database connectivity."),
                 "backup-login": ("Backup sign-in checks failed.", "Inspect continuity service availability."),
             }[target]
-        return {"report": Report(**state, assessment=assessment, next_check=check)}
+        provider_review = review(observed, "ollama", ollama) if ollama else None
+        return {"report": Report(**state, assessment=assessment, next_check=check,
+                                 provider_review=provider_review)}
 
     graph = StateGraph(State)
-    graph.add_sequence([metrics, correlate, mock_model])
+    graph.add_sequence([metrics, correlate, assess])
     graph.add_edge(START, "metrics")
-    graph.add_edge("mock_model", END)
+    graph.add_edge("assess", END)
     return graph.compile()
 
 
-def create_app(source):
+def create_app(source, ollama=None):
     api = FastAPI(title="ChaosMind investigations")
     api.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
-    graph = workflow(source)
+    graph = workflow(source, ollama)
 
     @api.get("/incidents")
     def active() -> list[Incident]:
@@ -184,6 +191,11 @@ def create_app(source):
             return graph.invoke({"incident": incident, "trace_id": request.trace_id})["report"]
 
     return api
+
+
+def local_app():
+    return create_app(Sources(httpx.Client(timeout=4, trust_env=False)),
+                      ollama=httpx.Client(timeout=60, trust_env=False))
 
 
 app = create_app(Sources(httpx.Client(timeout=4, trust_env=False)))
