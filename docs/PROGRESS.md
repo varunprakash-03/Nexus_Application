@@ -127,3 +127,7 @@ The operator subsequently reported a live accepted storage finding through get_i
 The local registry and per-application reads are running on 18087. Migration preserved 13 incidents, three investigations and two reviews. The older service on 18086 was left running. Five PostgreSQL tests, 27 investigator tests and eight MCP tests passed. The seven-tool stdio check passed against the updated server. The Nexus preview sent zero provider requests.
 
 A temporary fictional orders service exercised 200, 503, redirect, recovery, pause, resume and automatic sampling. Tests advanced observation times to exercise streaks without waiting for real polling intervals. A different application could not retrieve an incident or report under the wrong name. No extra persistent service was registered. Monitoring additional apps currently covers HTTP status only. See [ADR 0015](adr/0015-application-monitoring.md).
+
+## Phase 5.7 · Operations dashboard
+
+React and TypeScript built successfully. Vite warned about Lucide's use client directives. Chrome at 1440 and 390 pixels verified archive filters, navigation, evidence, AI activity and totals of 13 incidents, three investigations and 300 recorded tokens from two reviews. A mocked second app exercised switching, pause, resume and the stale-data guard. All 30 investigator tests passed, including three dashboard API tests. The live detector supplied two probes and no storage reading. No model was called. See [ADR 0016](adr/0016-dashboard.md).

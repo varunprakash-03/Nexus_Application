@@ -1,5 +1,13 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 5.7 · Operations dashboard
+
+Use Windows PowerShell, Docker Desktop, Python 3.12, uv, Node.js and npm. In one terminal run `.\investigator.ps1 -Port 18087` if the history service is not already running. In another run `.\dashboard.ps1 -Build` and open [ChaosMind](http://127.0.0.1:18088). Use `.\dashboard.ps1` to reuse the built assets and Ctrl+C in its terminal to stop the UI. The employee portal runs separately.
+
+Select an application and use the source filter to separate lab exercises from development events. Click an incident for the timeline, evidence and archived model reviews. AI activity shows recorded tool calls and token totals. Auto controls dashboard refresh only. Applications lets a local operator pause and resume additional HTTP monitors. Register them through the command below. Nexus uses the Java detector on port 18085. An older detector can leave the storage card without a current reading.
+
+With the dashboard and archive running, use `npm.cmd test --prefix frontend/chaosmind-dashboard` for Chrome checks and `.\investigator.ps1 -Test` for backend tests. See [the dashboard design and measurement limits](docs/adr/0016-dashboard.md).
+
 ## Phase 5.6 · Monitor another local application
 
 Use Windows PowerShell, Docker Desktop, uv and Python 3.12. Start one history-enabled investigator with `.\investigator.ps1 -Port 18087` if it is not already running. The existing Nexus detector remains independent. Check [registered applications](http://127.0.0.1:18087/applications) or open [Swagger](http://127.0.0.1:18087/docs).

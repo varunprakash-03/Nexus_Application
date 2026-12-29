@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For the operations dashboard read ADR 0016. Keep it independent from the employee portal. Use dashboard.ps1 -Build on port 18088 with the investigator on 18087. Verify desktop and mobile with npm.cmd test --prefix frontend/chaosmind-dashboard. Keep model requests, API keys and registration outside the dashboard.
 For multi-application monitoring read ADR 0015. Registration is operator-only. Keep probes on loopback, scope all reads by application and preserve Nexus as the default. Application names are not authorization. Keep Gemini Free Tier replay restricted to Nexus lab evidence.
 For MCP read ADR 0013. Keep stdio local and tool inputs closed. Use only allowlisted investigator reads and typed results. Run mcp.ps1 -Test and mcp.ps1 -Check against the history-enabled port. Keep model calls and secrets outside MCP.
 For archive work read ADR 0012. Keep history separate from application stores, preserve active-only incident semantics and run investigator.ps1 -TestHistory with temporary PostgreSQL tables. Never replay provider calls during import.
