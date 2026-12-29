@@ -53,3 +53,7 @@ On feature/incident-detector, three Maven tests passed. Local startup on 18085 r
 Opened [PR 1](https://github.com/varunprakash-03/Nexus_Application/pull/1) for ca1e721. The required Document Service check passed in run 52435417634. The local dashboard follow-up adds a state gauge, sample timestamps, Prometheus configuration and a seven-panel Grafana dashboard. Four detector tests passed. Both application endpoints were offline during the local check. Independent incidents opened about ten seconds after the first failures.
 
 Compose configuration, provisioning YAML and seven PromQL expressions passed static validation. Docker Desktop startup was blocked by automatic approval review. Container reachability, live Grafana rendering and loss-of-scrape behavior still need verification. See ADR 0007.
+
+## 2026-12-29 · Live monitoring verification
+
+After Docker Desktop was started manually, the incomplete Nexus JAR was rebuilt with 16 passing tests. The original Nexus and backup sign-in incidents resolved automatically at 02:51:00 and 02:51:10 UTC respectively. Backup synchronization reported SYNCED. Prometheus reached the detector through host.docker.internal. Grafana 13.4.1 returned live values for all seven queries. Chrome verified both healthy states, clear incidents and a corrected 0–100% failure axis. The scraper started after the recovery, so earlier incident history is only in the running detector. Loss of the scrape target remains a separate exercise.
