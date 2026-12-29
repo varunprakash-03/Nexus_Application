@@ -62,6 +62,9 @@ class ContinuityTests {
             assertEquals("SOURCE_UNAVAILABLE",controller.search("").status());
             assertEquals(401, download(1,false).statusCode());
             assertEquals(401, get("/passages?q=abc",false).statusCode());
+            assertEquals(401, get("/questions?q=abc",false).statusCode());
+            assertEquals(400, get("/questions?q=%20",true).statusCode());
+            assertTrue(get("/questions?q=abc",true).body().contains("\"quote\":\"abc\""));
             assertEquals(400, get("/passages?q=%20",true).statusCode());
             var passages = get("/passages?q=ABC",true);
             assertEquals(200, passages.statusCode());
@@ -76,11 +79,13 @@ class ContinuityTests {
         }
         db.update("update sync_state set checked_at=now()-interval '25 hours'");
         assertTrue(controller.search("").expired());
+        assertTrue(controller.questions("abc").snapshot().documents().isEmpty());
         assertTrue(controller.passages("abc").documents().isEmpty());
         assertEquals(404,download(1,true).statusCode());
         worker.synchronize();
         when(source.catalog()).thenReturn(List.of(entry("PRIVATE",100,1)));
         worker.synchronize();
+        assertTrue(controller.questions("abc").snapshot().documents().isEmpty());
         assertTrue(controller.passages("abc").documents().isEmpty());
         assertEquals(404,download(1,true).statusCode());
     }
@@ -106,6 +111,7 @@ class ContinuityTests {
         db.update("update copies set content_type='text/plain' where id=?", id);
         db.update("update copies set body=? where id=?", "bad".getBytes(), id);
         assertTrue(controller.passages("bad").documents().isEmpty());
+        assertTrue(controller.questions("bad").snapshot().documents().isEmpty());
         assertEquals(502,download(2,true).statusCode());
         worker.synchronize();
         assertTrue(controller.search("").documents().isEmpty());

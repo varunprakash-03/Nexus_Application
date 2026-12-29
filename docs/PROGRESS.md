@@ -141,3 +141,7 @@ Both archived Gemini reviews matched the same storage incident. One operator rec
 ## Phase 6.1 · Shared backup passage search
 
 Java 21 Maven verify passed all seven continuity tests against the isolated test schema. Coverage included unauthenticated requests, primary outage, replacement, expiry, revocation, corrupt content, malformed UTF-8 and Unicode excerpt boundaries. Headless Chrome at 390 and 1440 pixels used mocked responses to check safe text rendering, revision links and switching modes. No live portal upload or provider call was made. Exact phrase search covers plain text only. See [ADR 0018](adr/0018-backup-passages.md).
+
+## Phase 6.2 · Local hybrid search
+
+Verified the pinned MiniLM files and locked Python environment. Java 21 Maven verify passed ten tests with the local model enabled. Hybrid ranking found the intended file first for three fictional paraphrases about medical reimbursement, vacation approval and password rotation. Keyword-only ranking retrieved none. This small regression set cannot predict real-world accuracy. Chrome checked question mode and revision links with simulated responses at 390 and 1440 pixels. No hosted inference or live upload was used. See [ADR 0019](adr/0019-hybrid-search.md).

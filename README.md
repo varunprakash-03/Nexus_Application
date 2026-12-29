@@ -1,8 +1,21 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 6.2 · Ask a question about shared backups
+
+On Windows, install the optional local search model once with Python 3.12, uv and curl available. Setup downloads the locked runtime and verified model files. Search runs locally.
+
+```powershell
+.\ai\embeddings\setup.ps1
+.\continuity.ps1 -Build
+```
+
+Sign in at [Shared backups](http://127.0.0.1:18083/). Choose **Question about plain text**. For a fictional shared text file containing “Submit receipts to claim medical reimbursement”, try “How do I get paid back for a doctor visit?” Check the source and revision before relying on a passage. Results are excerpts. The question appears in the request URL, so use fictional data only.
+
+The page indicates keyword fallback if the model is busy or unavailable. Set `$env:CM_TEST_EMBEDDINGS='true'` before a build to include the local model test. See [ADR 0019](docs/adr/0019-hybrid-search.md) for limits.
+
 ## Phase 6.1 · Search inside shared backups
 
-Run `.\continuity.ps1 -Build` and sign in at [Shared backups](http://127.0.0.1:18083/) with a backup demo account. Select **Find a phrase inside plain text files** and enter a phrase from a synchronized fictional UTF-8 plain text document. Use **Download copy** to read the cited version. Clear the checkbox to search filenames across formats.
+Run `.\continuity.ps1 -Build` and sign in at [Shared backups](http://127.0.0.1:18083/) with a backup demo account. Select **Exact phrase in plain text** and enter a phrase from a synchronized fictional UTF-8 plain text document. Use **Download copy** to read the cited version. Select **File name** to search filenames across formats.
 
 Search matches literal text ignoring case. It shows one excerpt per file for up to ten files. A failed catalog check can leave outdated copies visible until the 24-hour cutoff. Use fictional phrases only. The query is in the request URL. See [ADR 0018](docs/adr/0018-backup-passages.md).
 

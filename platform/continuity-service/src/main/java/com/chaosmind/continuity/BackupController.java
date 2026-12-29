@@ -19,6 +19,12 @@ class BackupController {
         }
     }
     record Passage(UUID id, int revision, String filename, String quote, int line) {}
+    record QuestionResponse(Snapshot<Passage> snapshot, String mode, boolean limited) {}
+    private static final String TEXT_FILES = """
+            select id, revision, filename, body, checksum from copies
+            where lower(trim(split_part(content_type,';',1)))='text/plain'
+            order by modified_at desc,id
+            """;
 
     private final JdbcTemplate db;
 
@@ -57,11 +63,7 @@ class BackupController {
         if (state.expired()) return state;
         Pattern phrase = Pattern.compile(q.strip(), Pattern.LITERAL | Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         List<Passage> results = new ArrayList<>();
-        db.query("""
-                select id, revision, filename, body, checksum from copies
-                where lower(trim(split_part(content_type,';',1)))='text/plain'
-                order by modified_at desc,id
-                """, rs -> {
+        db.query(TEXT_FILES, rs -> {
             while (results.size() < 10 && rs.next()) {
                 byte[] bytes = rs.getBytes("body");
                 if (!Selection.matches(bytes, rs.getString("checksum"))) continue;
@@ -74,6 +76,29 @@ class BackupController {
             return results;
         });
         return state.withResults(results);
+    }
+
+    @GetMapping("/questions")
+    @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
+    QuestionResponse questions(@RequestParam String q) {
+        if (q.length()>150 || q.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        Snapshot<Passage> state = state();
+        if (state.expired()) return new QuestionResponse(state, "expired", false);
+        var search = new QuestionSearch(q);
+        db.query(TEXT_FILES, rs -> {
+            byte[] body = rs.getBytes("body");
+            if (!Selection.matches(body, rs.getString("checksum"))) return;
+            UUID id = rs.getObject("id", UUID.class);
+            int revision = rs.getInt("revision");
+            String name = rs.getString("filename");
+            TextExcerpt.chunks(body, e -> search.add(new Passage(id, revision, name, e.quote(), e.line())));
+        });
+        var result = search.rank(System.getenv("CM_EMBEDDING_HOME"));
+        if (state.checkedAt().plusSeconds(86400).isBefore(Instant.now())) {
+            return new QuestionResponse(new Snapshot<>(state.checkedAt(), state.status(), state.skipped(),
+                    true, List.of()), "expired", false);
+        }
+        return new QuestionResponse(state.withResults(result.documents()), result.mode(), result.limited());
     }
 
     @GetMapping("/{id}/{revision}/download")

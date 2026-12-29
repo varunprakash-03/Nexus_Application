@@ -25,6 +25,8 @@ out/
 hs_err_pid*
 
 # Python
+/ai/embeddings/model/
+/ai/embeddings/.uv-cache/
 __pycache__/
 *.py[cod]
 *.egg-info/

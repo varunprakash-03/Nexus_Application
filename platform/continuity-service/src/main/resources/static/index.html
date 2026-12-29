@@ -20,7 +20,12 @@ label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 <h1>Shared backups</h1>
 <p>Saved copies only. Private documents are excluded. Copies expire 24 hours after the last catalog check.</p>
 <p id="state" role="status">Checking backup storage…</p>
-<label><input type="checkbox" id="contents"> Find a phrase inside plain text files</label>
+<label>Search by
+<select id="contents" style="font:inherit;padding:8px;max-width:100%">
+<option value="">File name</option>
+<option value="passages">Exact phrase in plain text</option>
+<option value="questions">Question about plain text</option>
+</select></label>
 <form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
 <section aria-label="Saved documents"></section>
 </main>
@@ -29,32 +34,39 @@ const form=document.querySelector('form'), list=document.querySelector('section'
 const contents=document.querySelector('#contents'), query=form.querySelector('input')
 contents.onchange=()=>{
   list.replaceChildren()
-  query.placeholder=contents.checked?'Enter an exact phrase':'Search by file name'
-  query.required=contents.checked
+  query.placeholder=contents.value==='questions'?'How do I request time off?':contents.value?'Enter an exact phrase':'Search by file name'
+  query.required=!!contents.value
   query.focus()
 }
 async function refresh(){
   list.replaceChildren()
-  const passages=contents.checked
-  if(passages&&!query.value.trim()){list.textContent='Enter a phrase to search.';return}
+  const passages=!!contents.value, questions=contents.value==='questions'
+  if(passages&&!query.value.trim()){list.textContent='Enter text to search.';return}
+  if(questions)list.textContent='Finding relevant passages…'
   contents.disabled=true
   form.querySelector('button').disabled=true
   try {
-    const path=passages?'/api/backup/passages':'/api/backup'
+    const path=passages?'/api/backup/'+contents.value:'/api/backup'
     const response=await fetch(path+'?q='+encodeURIComponent(query.value),{headers:{Accept:'application/json'}})
     if(response.status===401||response.redirected){location.assign('/login');return}
     if(!response.ok)throw Error()
-    const data=await response.json()
+    const responseData=await response.json()
+    const data=questions?responseData.snapshot:responseData
+    list.replaceChildren()
     if(!data.checkedAt){state.textContent='No verified snapshot yet. Try again in a minute.';return}
     const status={SOURCE_UNAVAILABLE:'Source unavailable. These copies may be stale.',PARTIAL:'Some files could not be verified.',SYNCED:'Saved snapshot.'}
     state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'. '+data.skipped+' shared files omitted.'
     if(data.expired)return
-    if(!data.documents.length)list.textContent=passages?'No matching text. Try a shorter phrase or search by file name.':'No matching backups.'
-    else if(passages)list.textContent='First match per file, up to 10 files. Most recent first.'
+    if(questions){
+      list.textContent=responseData.mode==='hybrid'?'Ranked by meaning and keywords. ':'Keyword search only. '
+      if(responseData.limited)list.append('Ranking limited to 48 candidate passages. ')
+    }
+    if(!data.documents.length)list.append(passages?'No matching text. Try a shorter phrase or search by file name.':'No matching backups.')
+    else if(passages&&!questions)list.textContent='First match per file, up to 10 files. Most recent first.'
     for(const d of data.documents){
       const row=document.createElement('article'),name=document.createElement('strong'),info=document.createElement('small'),link=document.createElement('a')
       name.textContent=d.filename
-      info.textContent='Version '+d.revision+(passages?' · Match on line '+d.line:' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes')
+      info.textContent='Version '+d.revision+(passages?(questions?' · Starts on line ':' · Match on line ')+d.line:' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes')
       link.textContent='Download copy'
       link.href='/api/backup/'+d.id+'/'+d.revision+'/download'
       name.append(info);row.append(name,link);list.append(row)
@@ -64,7 +76,7 @@ async function refresh(){
         row.append(quote)
       }
     }
-  }catch{state.textContent='Backup unavailable. Try again shortly.'}
+  }catch{list.replaceChildren();state.textContent='Backup unavailable. Try again shortly.'}
   finally{form.querySelector('button').disabled=false;contents.disabled=false}
 }
 form.onsubmit=e=>{e.preventDefault();refresh()}

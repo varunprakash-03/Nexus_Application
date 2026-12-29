@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     . .\local.ps1
+    $env:CM_EMBEDDING_HOME = Join-Path $PSScriptRoot 'ai/embeddings'
     docker compose up -d --wait continuity-db
     if ($LASTEXITCODE) { throw 'Backup database unavailable' }
     $jar = 'platform/continuity-service/target/continuity-service-0.0.1-SNAPSHOT.jar'
