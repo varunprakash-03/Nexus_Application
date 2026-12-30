@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Database','Storage','Monitoring','Recovery')][string]$Scenario = 'Database',
+    [ValidateSet('Database','Storage','Monitoring','Recovery','Portfolio')][string]$Scenario = 'Database',
     [switch]$Build,
     [switch]$Telemetry,
     [switch]$Investigate
@@ -8,7 +8,8 @@ $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     $required = @('frontend/employee-portal/node_modules/@playwright/test/package.json')
-    if ($Scenario -ne 'Recovery') {
+    $applicationLab = $Scenario -in 'Recovery','Portfolio'
+    if (!$applicationLab) {
         $required += 'platform/continuity-service/target/continuity-service-0.0.1-SNAPSHOT.jar'
     }
     foreach ($file in $required) {
@@ -24,8 +25,8 @@ try {
     if ($LASTEXITCODE -ne 0 -or $engine -ne 'linux') {
         throw 'Start Docker Desktop with Linux containers.'
     }
-    if ($Scenario -eq 'Recovery') {
-        if ($Telemetry -or $Investigate) { throw 'Recovery uses no telemetry or investigator.' }
+    if ($applicationLab) {
+        if ($Telemetry -or $Investigate) { throw "$Scenario uses no telemetry or investigator." }
         if ($Build -or !(Test-Path infrastructure/lab/target/document-service.jar) -or
                 !(Test-Path infrastructure/lab/target/continuity-service.jar)) {
             & .\infrastructure\lab\build.ps1 -Recovery

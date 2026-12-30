@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For Phase 8 read docs/portfolio.md. Use outage-lab.ps1 -Scenario Portfolio -Build for isolated access checks and download timings. Keep portfolio.json outside incident history and Git. Report sample size, file size, concurrency and limitations with measured results.
 For the Phase 7.1 drill read ADR 0022. Run outage-lab.ps1 -Scenario Recovery -Build in the disposable local Docker lab only. Keep RECOVERY_LAB confined to the recovery overlay and recovery.json separate from investigator evidence.
 For Phase 7 read ADR 0021. Keep recovery opt-in on both launchers. Restrict replay to the demo employee and preserve primary authorization, actor-scoped idempotency and queue audit history. Use isolated test schemas and simulated receivers. Never send test requests to the live portal.
 For local answers read ADR 0020. Use ai/embeddings/setup.ps1 -Answers for approved setup only. Enable CM_TEST_ANSWERS and CM_TEST_EMBEDDINGS for model verification. Return source sentences and server citations only. Preserve abstention and search fallback.

@@ -1,5 +1,19 @@
 # ChaosMind · Nexus employee portal
 
+ChaosMind is a local resilience lab built around Nexus, a fictional employee portal. It demonstrates how employees can retrieve verified shared files and queue leave during an outage, and how engineers can investigate the incident using read-only evidence.
+
+[Architecture and data flow](docs/PROJECT_CONTEXT.md) · [Measured results and demo](docs/portfolio.md) · [Engineering decisions](docs/adr) · [CI](#document-service-ci)
+
+## Phase 8 · Access checks and download benchmark
+
+Run this from the repository root on Windows with Java 21, Docker Desktop in Linux container mode, Node.js and Chrome. Install frontend test dependencies once with `npm.cmd ci --prefix frontend/employee-portal`.
+
+```powershell
+.\outage-lab.ps1 -Scenario Portfolio -Build
+```
+
+The drill builds both services, starts an isolated Compose project, verifies access rules and times downloads of a fictional 64 KiB document. It stops only the lab Nexus container, checks that backup reads still work, and restores Nexus before teardown. Run again without `-Build` to reuse the staged JARs. Each successful run saves `portfolio.json` under the printed local test-results folder. No API keys or development services are needed.
+
 ## Phase 7.1 · Automated recovery drill
 
 With Windows Docker Desktop running Linux containers, Java 21, Node, Chrome and the employee portal's Playwright dependencies installed, run this from the repository root.

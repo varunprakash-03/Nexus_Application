@@ -161,3 +161,9 @@ Tests covered authenticated CSRF enforcement, access restrictions, changed paylo
 On 2026-12-30 the disposable Docker drill passed. Chrome saved leave with Nexus stopped. The queue survived a backup process restart. One delivery was confirmed 9,677 ms after starting Nexus. A repeated employee submission under the same key returned the original ID. Employee and manager views each showed the same single pending request. This was one observation and did not simulate a dropped acknowledgement.
 
 The isolated Java 21 build passed 17 Nexus and 15 continuity tests. Three optional local model tests were skipped. The lab now uses a temporary test database, generated credentials and UTC. An earlier build attempt started the development continuity database. After verifying no other connections it was returned to its prior stopped state. The successful drill left no Compose project containers, networks or labelled volumes. Two screenshots and recovery.json remained in ignored local test output. See [ADR 0022](adr/0022-recovery-drill.md).
+
+## Phase 8 · Portfolio evaluation
+
+Four isolated reports each passed 19 authorization and fallback assertions. Each run verified 50 timed downloads per path after five warm-ups using one 64 KiB fixture and one client. All 200 timed backup downloads during Nexus downtime matched the fixture. Per-run outage p95 ranged from 3.66 to 4.83 ms. This local test leaves storage and both databases running.
+
+The combined shell command for runs 2 and 3 returned a nonzero status after saving both reports. A fresh standalone build and drill exited 0. All 17 Nexus and 18 continuity tests passed with local models enabled. CI and deployment settings stayed unchanged. See the [benchmark, demo and interview guide](portfolio.md) and [architecture diagrams](PROJECT_CONTEXT.md).

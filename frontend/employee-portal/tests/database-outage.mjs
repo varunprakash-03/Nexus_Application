@@ -7,17 +7,18 @@ import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { saveReport } from "./investigation-report.mjs";
 import { recoveryDrill } from "./recovery-drill.mjs";
+import { portfolioDrill } from "./portfolio-drill.mjs";
 
 // No caller-supplied project, database or endpoint can be targeted.
 const project = "cm-lab-" + randomUUID();
 const scenario = process.argv[2]?.toLowerCase() ?? "database";
 const storage = scenario === "storage";
 const telemetry = process.argv[3] === "True";
-const recovery = scenario === "recovery";
-const victim = { storage: "objects", database: "primary", monitoring: "detector", recovery: "nexus" }[scenario];
+const applicationDrill = { recovery: recoveryDrill, portfolio: portfolioDrill }[scenario];
+const victim = { storage: "objects", database: "primary", monitoring: "detector", recovery: "nexus", portfolio: "nexus" }[scenario];
 assert.equal(typeof victim, "string", "Unknown lab scenario");
 const affected = storage ? "object-storage" : "nexus-health";
-const overlay = recovery ? ["-f", "recovery.yaml"] : telemetry ? ["-f", "telemetry.yaml"] : [];
+const overlay = applicationDrill ? ["-f", "recovery.yaml"] : telemetry ? ["-f", "telemetry.yaml"] : [];
 const cwd = fileURLToPath(
   new URL("../../../infrastructure/lab/", import.meta.url),
 );
@@ -155,9 +156,10 @@ async function monitoringDrill({ page, grafana, nexus, backup, shared, contents,
 }
 async function run() {
   console.log("Starting isolated stack", project);
-  if (recovery) {
+  if (applicationDrill) {
     browser = await chromium.launch({ channel: "chrome" });
-    result.leave = await recoveryDrill({compose, endpoint, until, api, get, env, browser, output});
+    result[scenario === "recovery" ? "leave" : "evaluation"] =
+      await applicationDrill({compose, endpoint, until, api, get, env, browser, output});
     return;
   }
   compose("up", "-d", "--wait", "nexus", "backup", "grafana", "prometheus");
@@ -386,7 +388,7 @@ async function run() {
 }
 try {
   await run();
-  writeFileSync(output + (recovery ? "recovery.json" : "result.json"), JSON.stringify(result, null, 2));
+  writeFileSync(output + (applicationDrill ? scenario + ".json" : "result.json"), JSON.stringify(result, null, 2));
   if (result.investigation) saveReport(output, result);
   console.log(JSON.stringify(result, null, 2));
   console.log("Evidence:", output);
