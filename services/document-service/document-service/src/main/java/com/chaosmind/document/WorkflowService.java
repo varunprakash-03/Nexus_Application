@@ -11,7 +11,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 class WorkflowService {
-    record Application(@NotNull @FutureOrPresent LocalDate starts, @NotNull LocalDate ends,
+    record Application(@NotNull LocalDate starts, @NotNull LocalDate ends,
                        @NotBlank @Size(max=300) String reason) {}
     record Leave(UUID id, String employee, String name, LocalDate starts, LocalDate ends,
                  String reason, String status, String decidedBy) {}
@@ -20,6 +20,10 @@ class WorkflowService {
 
     WorkflowService(JdbcTemplate db) {
         this.db = db;
+    }
+
+    void checkDatabase() {
+        db.queryForObject("select count(*) from leave_requests where false", Long.class);
     }
 
     List<Leave> visible(String actor) {
@@ -32,10 +36,26 @@ class WorkflowService {
     }
 
     @Transactional
-    UUID submit(String actor, Application request) {
+    UUID submit(String actor, Application request, UUID key) {
         if (request.ends().isBefore(request.starts())) throw new ResponseStatusException(BAD_REQUEST);
-        db.queryForObject("select username from employees where username=? and manager is not null for update",
-                (rs,n) -> rs.getString(1), actor);
+        if (db.queryForList("""
+                select username from employees where username=? and manager is not null
+                and role='EMPLOYEE' for update
+                """, String.class, actor).isEmpty()) throw new ResponseStatusException(FORBIDDEN);
+        if (key != null) {
+            var previous = db.query("""
+                    select id, starts, ends, reason from leave_requests where employee=? and request_key=?
+                    """, (rs,n) -> {
+                if (!request.starts().equals(rs.getObject("starts", LocalDate.class))
+                        || !request.ends().equals(rs.getObject("ends", LocalDate.class))
+                        || !request.reason().strip().equals(rs.getString("reason")))
+                    throw new ResponseStatusException(CONFLICT);
+                return rs.getObject("id", UUID.class);
+            }, actor, key);
+            if (!previous.isEmpty()) return previous.getFirst();
+        }
+        // A committed request can be retried after midnight. New leave must still be current.
+        if (request.starts().isBefore(LocalDate.now())) throw new ResponseStatusException(BAD_REQUEST);
         if (Boolean.TRUE.equals(db.queryForObject("""
                 select exists(select from leave_requests where employee=? and status <> 'REJECTED'
                               and starts <= ? and ends >= ?)
@@ -43,8 +63,8 @@ class WorkflowService {
             throw new ResponseStatusException(CONFLICT, "Overlapping leave");
         }
         UUID id = UUID.randomUUID();
-        db.update("insert into leave_requests(id,employee,starts,ends,reason) values(?,?,?,?,?)",
-                id, actor, request.starts(), request.ends(), request.reason().strip());
+        db.update("insert into leave_requests(id,employee,starts,ends,reason,request_key) values(?,?,?,?,?,?)",
+                id, actor, request.starts(), request.ends(), request.reason().strip(), key);
         return id;
     }
 

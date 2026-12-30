@@ -115,7 +115,13 @@ class Documents {
     }
 
     private Download read(UUID id, DocumentVersion version) {
-        byte[] bytes = storage.getObjectAsBytes(r -> r.bucket(bucket).key(version.objectKey)).asByteArray();
+        byte[] bytes;
+        try {
+            bytes = storage.getObjectAsBytes(r -> r.bucket(bucket).key(version.objectKey)).asByteArray();
+        } catch (software.amazon.awssdk.core.exception.SdkException unavailable) {
+            LoggerFactory.getLogger(Documents.class).warn("Document object read failed");
+            throw unavailable;
+        }
         if (bytes.length != version.sizeBytes || !digest(bytes).equals(version.checksum)) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid stored content");
         }

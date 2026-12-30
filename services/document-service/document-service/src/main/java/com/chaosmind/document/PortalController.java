@@ -36,10 +36,24 @@ class PortalController {
 
     @PostMapping("/leave")
     @ResponseStatus(HttpStatus.CREATED)
-    UUID submit(@Valid @RequestBody WorkflowService.Application request) {
+    UUID submit(@Valid @RequestBody WorkflowService.Application request,
+                @RequestHeader(value="Idempotency-Key",required=false) UUID key) {
         var employee = employees.current();
         if (employee.manager() == null) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return workflows.submit(employee.username(), request);
+        return workflows.submit(employee.username(), request, key);
+    }
+
+    @PostMapping(value="/recovery/leave", produces="text/plain")
+    @ResponseStatus(HttpStatus.CREATED)
+    String recover(@Valid @RequestBody WorkflowService.Application request,
+                   @RequestHeader("Idempotency-Key") UUID key) {
+        return workflows.submit("employee", request, key).toString();
+    }
+
+    @GetMapping("/recovery/ready")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void ready() {
+        workflows.checkDatabase();
     }
 
     record Decision(@NotNull WorkflowService.Outcome outcome) {}

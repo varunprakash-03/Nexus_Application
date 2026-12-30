@@ -12,40 +12,121 @@ b{font-size:24px}a,button{color:#116252;font-weight:600}main{padding:34px 0}h1{l
 input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c9dad5}input{min-width:0;flex:1}
 button{background:#126153;color:white;cursor:pointer}article{padding:16px;flex-wrap:wrap}
 strong{overflow-wrap:anywhere}small{display:block;color:#516961}a:hover{text-decoration-thickness:2px}
+blockquote{margin:0;flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #80b9a9;padding-left:14px}
+label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
+#answer{padding:18px;background:#e6f3ed;border-left:4px solid #126153;margin:16px 0;overflow-wrap:anywhere}
+#answer h2{font-size:18px;margin:0}#answer p{margin:8px 0}
+#leave{margin-top:28px;padding:20px;background:white;border:1px solid #dce5e0;border-radius:12px}
+#leave h2{margin:0;font-size:21px}#leave form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#leave label{min-width:0;margin:0}#leave input{display:block;width:100%}
+#leave label:last-of-type,#leave form button{grid-column:1/-1}
+#leave details{padding:12px 0;border-top:1px solid #dce5e0;overflow-wrap:anywhere}
+#leave summary{cursor:pointer;font-weight:600}#leave [hidden]{display:none}
 </style>
 <header><nav><b>Nexus</b><a href="/logout">Sign out</a></nav></header>
 <main>
 <h1>Shared backups</h1>
 <p>Saved copies only. Private documents are excluded. Copies expire 24 hours after the last catalog check.</p>
 <p id="state" role="status">Checking backup storage…</p>
+<label>Search by
+<select id="contents" style="font:inherit;padding:8px;max-width:100%">
+<option value="">File name</option>
+<option value="passages">Exact phrase in plain text</option>
+<option value="questions">Question about plain text</option>
+</select></label>
 <form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
+<aside id="answer" aria-live="polite" hidden></aside>
 <section aria-label="Saved documents"></section>
+<section id="leave" hidden aria-labelledby="leave-title">
+<h2 id="leave-title">Leave requests during an outage</h2>
+<p id="availability"></p>
+<form id="request" hidden>
+<label>First day<input name="starts" type="date" required></label>
+<label>Last day<input name="ends" type="date" required></label>
+<label>Reason<input name="reason" required maxlength="300" autocomplete="off"></label>
+<button>Save for submission</button>
+</form>
+<p id="feedback" role="status"></p>
+<button type="button" id="reload">Refresh status</button>
+<p>Latest 30 requests. Submitted means Nexus received the request. Your manager still decides.</p>
+<div id="receipts"></div>
+</section>
 </main>
+<script src="/leave.js" defer></script>
 <script>
 const form=document.querySelector('form'), list=document.querySelector('section'), state=document.querySelector('#state')
-async function refresh(){
+const contents=document.querySelector('#contents'), query=form.querySelector('input')
+const answer=document.querySelector('#answer')
+query.oninput=()=>{answer.hidden=true}
+function showAnswer(result,documents){
+  const source=documents.find(d=>d.id===result?.id&&d.revision===result?.revision)
+  const title=document.createElement('h2')
+  answer.replaceChildren(title)
+  answer.hidden=false
+  if(result?.status==='supported'&&source){
+    title.textContent='Answer from a saved document'
+    const text=document.createElement('p'), citation=document.createElement('a')
+    text.textContent=result.text
+    citation.textContent=source.filename+' · Version '+source.revision+' · Line '+result.line
+    citation.href='/api/backup/'+source.id+'/'+source.revision+'/download'
+    answer.append(text,citation)
+  }else{
+    title.textContent=result?.status==='unavailable'?'Local answer model unavailable.':
+      result?.status==='ambiguous'?'Several passages match. Check the sources before deciding.':
+      'I couldn’t verify an answer from the saved documents.'
+  }
+}
+contents.onchange=()=>{
+  answer.hidden=true
+  form.querySelector('button').textContent=contents.value==='questions'?'Ask':'Search'
   list.replaceChildren()
+  query.placeholder=contents.value==='questions'?'How do I request time off?':contents.value?'Enter an exact phrase':'Search by file name'
+  query.required=!!contents.value
+  query.focus()
+}
+async function refresh(){
+  answer.hidden=true
+  list.replaceChildren()
+  const passages=!!contents.value, questions=contents.value==='questions'
+  if(passages&&!query.value.trim()){list.textContent='Enter text to search.';return}
+  if(questions)list.textContent='Finding relevant passages…'
+  contents.disabled=true
+  query.readOnly=true
   form.querySelector('button').disabled=true
   try {
-    const response=await fetch('/api/backup?q='+encodeURIComponent(form.querySelector('input').value),{headers:{Accept:'application/json'}})
+    const path=passages?'/api/backup/'+contents.value:'/api/backup'
+    const response=await fetch(path+'?q='+encodeURIComponent(query.value),{headers:{Accept:'application/json'}})
     if(response.status===401||response.redirected){location.assign('/login');return}
     if(!response.ok)throw Error()
-    const data=await response.json()
+    const responseData=await response.json()
+    const data=questions?responseData.snapshot:responseData
+    list.replaceChildren()
     if(!data.checkedAt){state.textContent='No verified snapshot yet. Try again in a minute.';return}
     const status={SOURCE_UNAVAILABLE:'Source unavailable. These copies may be stale.',PARTIAL:'Some files could not be verified.',SYNCED:'Saved snapshot.'}
     state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'. '+data.skipped+' shared files omitted.'
     if(data.expired)return
-    if(!data.documents.length)list.textContent='No matching backups.'
+    if(questions){
+      showAnswer(responseData.answer,data.documents)
+      list.textContent=responseData.mode==='hybrid'?'Ranked by meaning and keywords. ':'Keyword search only. '
+      if(responseData.limited)list.append('Ranking limited to 48 candidate passages. ')
+    }
+    if(!data.documents.length)list.append(passages?'No matching text. Try a shorter phrase or search by file name.':'No matching backups.')
+    else if(passages&&!questions)list.textContent='First match per file, up to 10 files. Most recent first.'
     for(const d of data.documents){
       const row=document.createElement('article'),name=document.createElement('strong'),info=document.createElement('small'),link=document.createElement('a')
       name.textContent=d.filename
-      info.textContent='Version '+d.revision+' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes'
+      info.textContent='Version '+d.revision+(passages?(questions?' · Starts on line ':' · Match on line ')+d.line:' · '+d.owner+' · '+new Date(d.modifiedAt).toLocaleString()+' · '+d.sizeBytes+' bytes')
       link.textContent='Download copy'
       link.href='/api/backup/'+d.id+'/'+d.revision+'/download'
       name.append(info);row.append(name,link);list.append(row)
+      if(passages){
+        const quote=document.createElement('blockquote')
+        quote.textContent=d.quote
+        row.append(quote)
+      }
     }
-  }catch{state.textContent='Backup unavailable. Try again shortly.'}
-  finally{form.querySelector('button').disabled=false}
+  }catch{list.replaceChildren();state.textContent='Backup unavailable. Try again shortly.'}
+  finally{form.querySelector('button').disabled=false;contents.disabled=false;query.readOnly=false}
 }
 form.onsubmit=e=>{e.preventDefault();refresh()}
 refresh()
