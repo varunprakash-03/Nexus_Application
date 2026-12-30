@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
-    "spring.datasource.url=jdbc:postgresql://127.0.0.1:25432/continuity?currentSchema=continuity_tests",
+    "spring.datasource.url=jdbc:postgresql://127.0.0.1:${CM_TEST_DB_PORT:25432}/continuity?currentSchema=continuity_tests",
     "spring.flyway.schemas=continuity_tests", "spring.flyway.default-schema=continuity_tests",
     "sync.initial=PT1H", "recovery.initial=PT1H", "CM_RECOVERY_KEY=${random.uuid}"
 })

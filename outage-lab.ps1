@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Database','Storage','Monitoring')][string]$Scenario = 'Database',
+    [ValidateSet('Database','Storage','Monitoring','Recovery')][string]$Scenario = 'Database',
     [switch]$Build,
     [switch]$Telemetry,
     [switch]$Investigate
@@ -7,10 +7,10 @@ param(
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    $required = @(
-        'platform/continuity-service/target/continuity-service-0.0.1-SNAPSHOT.jar',
-        'frontend/employee-portal/node_modules/@playwright/test/package.json'
-    )
+    $required = @('frontend/employee-portal/node_modules/@playwright/test/package.json')
+    if ($Scenario -ne 'Recovery') {
+        $required += 'platform/continuity-service/target/continuity-service-0.0.1-SNAPSHOT.jar'
+    }
     foreach ($file in $required) {
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) {
             throw "Missing $file. Follow the outage lab build steps in README.md."
@@ -24,7 +24,13 @@ try {
     if ($LASTEXITCODE -ne 0 -or $engine -ne 'linux') {
         throw 'Start Docker Desktop with Linux containers.'
     }
-    if ($Build -or !(Test-Path infrastructure/lab/target/document-service.jar) -or
+    if ($Scenario -eq 'Recovery') {
+        if ($Telemetry -or $Investigate) { throw 'Recovery uses no telemetry or investigator.' }
+        if ($Build -or !(Test-Path infrastructure/lab/target/document-service.jar) -or
+                !(Test-Path infrastructure/lab/target/continuity-service.jar)) {
+            & .\infrastructure\lab\build.ps1 -Recovery
+        }
+    } elseif ($Build -or !(Test-Path infrastructure/lab/target/document-service.jar) -or
             !(Test-Path infrastructure/lab/target/incident-detector.jar)) {
         & .\infrastructure\lab\build.ps1
     }

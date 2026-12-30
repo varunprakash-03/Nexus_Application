@@ -1,5 +1,17 @@
 # ChaosMind · Nexus employee portal
 
+## Phase 7.1 · Automated recovery drill
+
+With Windows Docker Desktop running Linux containers, Java 21, Node, Chrome and the employee portal's Playwright dependencies installed, run this from the repository root.
+
+```powershell
+.\outage-lab.ps1 -Scenario Recovery -Build
+```
+
+The first run verifies both services and builds isolated JARs. Omit `-Build` to reuse those JARs until the source changes. No development portal, model, API key or personal login is required.
+
+The drill stops the disposable Nexus container, queues leave in Chrome, restarts the backup process and checks that the saved receipt survives. It then restores Nexus and checks both accounts see the same single pending request after replay. Success writes `recovery.json`, `queued.png` and `submitted.png` under the printed local test-results folder. The runner tears down only its own Compose project. See [ADR 0022](docs/adr/0022-recovery-drill.md).
+
 ## Phase 7 · Deferred leave requests
 
 For the local fictional demo, use Docker Desktop, Java 21 and two PowerShell windows. If older instances are already running, exit them from their terminals before rebuilding. Recovery uses a separate local credential in ignored `secrets/leave.properties`. Both launchers must use `-Recovery`. Keep the file private.

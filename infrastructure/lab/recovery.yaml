@@ -1,0 +1,10 @@
+services:
+  nexus:
+    environment:
+      CM_RECOVERY_KEY: ${LAB_RECOVERY:?}
+  backup:
+    environment:
+      CM_RECOVERY_KEY: ${LAB_RECOVERY:?}
+      RECOVERY_LAB: "true"
+    volumes:
+      - ./target/continuity-service.jar:/app.jar:ro

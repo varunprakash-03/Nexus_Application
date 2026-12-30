@@ -23,8 +23,11 @@ class LeaveRecovery {
     private final ObjectMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
             .followRedirects(HttpClient.Redirect.NEVER).build();
+    @Value("${recovery.lab:false}")
+    private boolean lab;
+
     URI nexus() {
-        return URI.create("http://127.0.0.1:18082");
+        return URI.create(lab ? "http://nexus:18080" : "http://127.0.0.1:18082");
     }
 
     LeaveRecovery(JdbcTemplate db, TransactionTemplate transactions, ObjectMapper json,

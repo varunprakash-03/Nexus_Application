@@ -6,16 +6,18 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { saveReport } from "./investigation-report.mjs";
+import { recoveryDrill } from "./recovery-drill.mjs";
 
 // No caller-supplied project, database or endpoint can be targeted.
 const project = "cm-lab-" + randomUUID();
 const scenario = process.argv[2]?.toLowerCase() ?? "database";
 const storage = scenario === "storage";
 const telemetry = process.argv[3] === "True";
-const victim = { storage: "objects", database: "primary", monitoring: "detector" }[scenario];
+const recovery = scenario === "recovery";
+const victim = { storage: "objects", database: "primary", monitoring: "detector", recovery: "nexus" }[scenario];
 assert.equal(typeof victim, "string", "Unknown lab scenario");
 const affected = storage ? "object-storage" : "nexus-health";
-const overlay = telemetry ? ["-f", "telemetry.yaml"] : [];
+const overlay = recovery ? ["-f", "recovery.yaml"] : telemetry ? ["-f", "telemetry.yaml"] : [];
 const cwd = fileURLToPath(
   new URL("../../../infrastructure/lab/", import.meta.url),
 );
@@ -31,6 +33,7 @@ for (const key of [
   "BACKUP",
   "STORAGE",
   "GRAFANA",
+  "RECOVERY",
 ]) {
   env["LAB_" + key] = randomUUID();
 }
@@ -152,6 +155,11 @@ async function monitoringDrill({ page, grafana, nexus, backup, shared, contents,
 }
 async function run() {
   console.log("Starting isolated stack", project);
+  if (recovery) {
+    browser = await chromium.launch({ channel: "chrome" });
+    result.leave = await recoveryDrill({compose, endpoint, until, api, get, env, browser, output});
+    return;
+  }
   compose("up", "-d", "--wait", "nexus", "backup", "grafana", "prometheus");
   const nexus = await api(endpoint("nexus", 18080));
   const backup = await api(
@@ -378,7 +386,7 @@ async function run() {
 }
 try {
   await run();
-  writeFileSync(output + "result.json", JSON.stringify(result, null, 2));
+  writeFileSync(output + (recovery ? "recovery.json" : "result.json"), JSON.stringify(result, null, 2));
   if (result.investigation) saveReport(output, result);
   console.log(JSON.stringify(result, null, 2));
   console.log("Evidence:", output);
@@ -387,6 +395,8 @@ try {
     error.message
       .split("\n")[0]
       .replaceAll(env.LAB_EMPLOYEE, "[redacted]")
+      .replaceAll(env.LAB_MANAGER, "[redacted]")
+      .replaceAll(env.LAB_RECOVERY, "[redacted]")
       .replaceAll(env.LAB_GRAFANA, "[redacted]"),
   );
   process.exitCode = 1;
