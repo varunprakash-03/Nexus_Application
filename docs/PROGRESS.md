@@ -167,3 +167,9 @@ The isolated Java 21 build passed 17 Nexus and 15 continuity tests. Three option
 Four isolated reports each passed 19 authorization and fallback assertions. Each run verified 50 timed downloads per path after five warm-ups using one 64 KiB fixture and one client. All 200 timed backup downloads during Nexus downtime matched the fixture. Per-run outage p95 ranged from 3.66 to 4.83 ms. This local test leaves storage and both databases running.
 
 The combined shell command for runs 2 and 3 returned a nonzero status after saving both reports. A fresh standalone build and drill exited 0. All 17 Nexus and 18 continuity tests passed with local models enabled. CI and deployment settings stayed unchanged. See the [benchmark, demo and interview guide](portfolio.md) and [architecture diagrams](PROJECT_CONTEXT.md).
+
+## Phase 8.1 · Developer handbook and concurrent downloads
+
+Added an offline [handbook](index.html) with Windows setup, pgAdmin and DBeaver connections, system walkthroughs, a guided demo and 24 interview prompts. Validated the SQL examples in a disposable PostgreSQL 17 instance against the project's schema scripts. Tested first startup, empty demo login repair and repeat startup using a temporary configuration. The handbook and backup pages were checked at 390 and 1440 pixels. The database clients themselves were not launched.
+
+One Portfolio run used four authenticated sessions for the same employee. All 19 checks and 600 measured 64 KiB downloads passed. The outage path accounted for 200 downloads at 6.27 ms p95. A fresh build passed 17 Nexus and 18 continuity tests with local models enabled. The updated backup page passed the isolated recovery drill in Chrome. Delivery was observed 9.693 seconds after starting Nexus with one pending request visible to the manager.

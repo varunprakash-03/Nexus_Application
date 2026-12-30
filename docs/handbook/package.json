@@ -1,0 +1,6 @@
+{
+  "name": "chaosmind-handbook",
+  "private": true,
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "marked": "15.0.12" }
+}

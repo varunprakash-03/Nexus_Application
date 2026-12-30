@@ -48,9 +48,27 @@ All four local reports recorded 19 passing checks and 50 matching downloads per 
 
 The clients used local Docker port forwarding and established sessions. Nexus reads object storage and records access. The backup reads PostgreSQL bytes and checks the digest. The fixed order and warm cache limit comparisons. These measurements describe a single client and file size. They cannot establish sustained throughput, availability over time or production latency.
 
+## Four concurrent sessions
+
+Run this after the first build. Use `-Build` again after service code changes.
+
+```powershell
+.\outage-lab.ps1 -Scenario Portfolio -Clients 4
+```
+
+One additional lab run used four independently authenticated sessions for the same demo employee. Each client completed five warm-ups and then 50 sequential reads per path, with the four clients running together. The same 64 KiB file was used throughout. All 19 checks passed. Each row pools 200 timed reads across clients.
+
+| Path | Verified | Median ms | p95 ms | Downloads per second |
+|---|---:|---:|---:|---:|
+| Healthy Nexus | 200/200 | 11.65 | 17.60 | 318.0 |
+| Healthy backup | 200/200 | 4.80 | 8.34 | 723.0 |
+| Backup with Nexus stopped | 200/200 | 4.20 | 6.27 | 841.6 |
+
+Throughput divides verified sample count by the elapsed time for the concurrent batch, including client verification and disposal. Warm-ups and login are excluded. These short runs share an account, machine, object and cache. The observed difference between healthy and outage timings cannot establish that an outage improves performance.
+
 ## Other measured outcomes
 
-- [Recovery](adr/0022-recovery-drill.md) took 9.677 seconds from restart initiation to observed receipt in one earlier drill. It included startup and polling. Both users saw one pending record after replay.
+- [Recovery](adr/0022-recovery-drill.md) took 9.677 seconds in the original drill and 9.693 seconds in the UI verification run. Both measurements include startup and polling. Both users saw one pending record after replay.
 - [Cache policy](cache-benchmark.md) covered all eligible critical document-days on a synthetic stable trace while covering 61.06% of reads. LRU covered 79.35% of reads and 17.14% of critical document-days. The trace's critical files fit inside the budget.
 - [Diagnosis](adr/0017-diagnosis-evaluation.md) matched 13 synthetic rule cases, including ten expected abstentions. Both historical Gemini receipts concerned one storage incident. That sample cannot establish general model accuracy.
 

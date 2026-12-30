@@ -1,4 +1,5 @@
 # ChaosMind engineering
+For the offline handbook edit the six Markdown chapters under docs or docs/handbook/layout.html and regenerate docs/index.html with npm.cmd run build --prefix docs/handbook. Keep secrets out of commands and examples. Treat concurrent sessions as one demo identity.
 For Phase 8 read docs/portfolio.md. Use outage-lab.ps1 -Scenario Portfolio -Build for isolated access checks and download timings. Keep portfolio.json outside incident history and Git. Report sample size, file size, concurrency and limitations with measured results.
 For the Phase 7.1 drill read ADR 0022. Run outage-lab.ps1 -Scenario Recovery -Build in the disposable local Docker lab only. Keep RECOVERY_LAB confined to the recovery overlay and recovery.json separate from investigator evidence.
 For Phase 7 read ADR 0021. Keep recovery opt-in on both launchers. Restrict replay to the demo employee and preserve primary authorization, actor-scoped idempotency and queue audit history. Use isolated test schemas and simulated receivers. Never send test requests to the live portal.

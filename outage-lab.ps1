@@ -1,10 +1,12 @@
 param(
     [ValidateSet('Database','Storage','Monitoring','Recovery','Portfolio')][string]$Scenario = 'Database',
     [switch]$Build,
+    [ValidateRange(1,8)][int]$Clients = 1,
     [switch]$Telemetry,
     [switch]$Investigate
 )
 $ErrorActionPreference = 'Stop'
+if ($Clients -ne 1 -and $Scenario -ne 'Portfolio') { throw 'Use -Clients with -Scenario Portfolio.' }
 Push-Location $PSScriptRoot
 try {
     $required = @('frontend/employee-portal/node_modules/@playwright/test/package.json')
@@ -42,6 +44,6 @@ try {
     if ($Investigate -and (!$Telemetry -or !(Test-Path ai/investigator/.venv/Scripts/python.exe))) {
         throw 'Use -Scenario Storage -Telemetry -Investigate after uv sync --locked --project ai/investigator'
     }
-    node frontend/employee-portal/tests/database-outage.mjs $Scenario $Telemetry.IsPresent $Investigate.IsPresent
+    node frontend/employee-portal/tests/database-outage.mjs $Scenario $Telemetry.IsPresent $Investigate.IsPresent $Clients
     if ($LASTEXITCODE) { throw "$Scenario outage verification failed" }
 } finally { Pop-Location }

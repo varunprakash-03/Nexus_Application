@@ -3,10 +3,12 @@ import { randomUUID } from "node:crypto";
 
 const warmups = 5;
 const samples = 50;
+const concurrency = Number(process.argv[5] ?? 1);
+assert.ok(Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= 8);
 
-async function measure(client, path, expected) {
+async function measure(clients, path, expected) {
   const times = [];
-  for (let i = 0; i < warmups + samples; i++) {
+  async function download(client, timed) {
     const start = performance.now();
     const response = await client.get(path, { maxRedirects: 0 });
     try {
@@ -14,14 +16,25 @@ async function measure(client, path, expected) {
       const ms = performance.now() - start;
       assert.equal(response.status(), 200);
       assert.ok(bytes.equals(expected), "Download differed from the uploaded fixture");
-      if (i >= warmups) times.push(ms);
+      if (timed) times.push(ms);
     } finally {
       await response.dispose();
     }
   }
+  async function batch(count, timed) {
+    await Promise.all(clients.map(async client => {
+      for (let i = 0; i < count; i++) await download(client, timed);
+    }));
+  }
+  await batch(warmups, false);
+  const start = performance.now();
+  await batch(samples, true);
+  const duration = performance.now() - start;
+  assert.equal(times.length, concurrency * samples);
   const sorted = times.toSorted((a, b) => a - b);
-  const percentile = p => Number(sorted[Math.ceil(p * samples) - 1].toFixed(2));
-  return { verified: times.length, p50Ms: percentile(0.5), p95Ms: percentile(0.95),
+  const percentile = p => Number(sorted[Math.ceil(p * times.length) - 1].toFixed(2));
+  return { verified: times.length, downloadsPerSecond: Number((1000 * times.length / duration).toFixed(1)),
+    p50Ms: percentile(0.5), p95Ms: percentile(0.95),
     samplesMs: times.map(ms => Number(ms.toFixed(3))) };
 }
 
@@ -49,13 +62,16 @@ export async function portfolioDrill({ compose, endpoint, until, api, get, env, 
   }
   const employee = await login("employee", env.LAB_EMPLOYEE);
   const manager = await login("manager", env.LAB_MANAGER);
-  const page = await browser.newPage({ baseURL: replica });
-  await page.goto("/login");
-  await page.fill('[name="username"]', "employee");
-  await page.fill('[name="password"]', env.LAB_EMPLOYEE);
-  await page.locator('button[type="submit"]').click();
-  await page.locator("#request").waitFor();
-  const backup = page.request;
+  async function backupLogin() {
+    const page = await browser.newPage({ baseURL: replica });
+    await page.goto("/login");
+    await page.fill('[name="username"]', "employee");
+    await page.fill('[name="password"]', env.LAB_EMPLOYEE);
+    await page.locator('button[type="submit"]').click();
+    await page.locator("#request").waitFor();
+    return page.request;
+  }
+  const backup = await backupLogin();
   const documents = "/api/documents";
   const catalog = "/api/backup";
   const sharedBytes = Buffer.alloc(65536, " ");
@@ -104,17 +120,22 @@ export async function portfolioDrill({ compose, endpoint, until, api, get, env, 
   const question = await get(backup, catalog + "/questions?q=" + marker);
   check("privateAnswerAbsent", !question.snapshot.documents.length && !question.answer?.text);
   console.log("Measuring authenticated primary and backup downloads");
-  const healthyPrimary = await measure(employee, primaryPath, sharedBytes);
-  const healthyBackup = await measure(backup, copyPath(shared), sharedBytes);
+  const primaryClients = [employee], backupClients = [backup];
+  for (let client = 1; client < concurrency; client++) {
+    primaryClients.push(await login("employee", env.LAB_EMPLOYEE));
+    backupClients.push(await backupLogin());
+  }
+  const healthyPrimary = await measure(primaryClients, primaryPath, sharedBytes);
+  const healthyBackup = await measure(backupClients, copyPath(shared), sharedBytes);
   console.log("Stopping isolated Nexus and measuring backup downloads");
   compose("stop", "-t", "10", "nexus");
   assert.equal(compose("ps", "--status", "running", "--services", "nexus"), "");
-  const offlineBackup = await measure(backup, copyPath(shared), sharedBytes);
+  const offlineBackup = await measure(backupClients, copyPath(shared), sharedBytes);
   check("privateBackupDeniedDuringOutage", (await backup.get(copyPath(hidden))).status() === 404);
   check("guestDeniedDuringOutage", (await guest.get(copyPath(shared))).status() === 401);
   compose("start", "nexus");
   const restarted = await api(endpoint("nexus", 18080));
   await until("Nexus restart", async () => (await restarted.get("/actuator/health")).ok());
-  return { checks, bytes: sharedBytes.length, warmups, samples, concurrency: 1,
+  return { checks, bytes: sharedBytes.length, warmups, samples, concurrency,
     healthyPrimary, healthyBackup, offlineBackup };
 }
