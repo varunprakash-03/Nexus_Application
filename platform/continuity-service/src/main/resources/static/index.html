@@ -8,13 +8,14 @@
 main,nav{width:min(92%,890px);margin:auto}header,article{background:white;border-bottom:1px solid #dce5e0}
 nav,article,form{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0}
 b{font-size:24px}a,button{color:#116252;font-weight:600}main{padding:34px 0}h1{letter-spacing:-.035em;margin:0}
-#state{background:#fcf1d8;color:#644009;padding:15px;border-left:4px solid #d28434}
+#state{background:#fcf1d8;color:#644009;padding:14px 18px;border-radius:12px}
+#state[data-ready="true"]{background:#dfefe7;color:#104b3f}
 input,button{font:inherit;padding:11px;border-radius:8px;border:1px solid #c9dad5}input{min-width:0;flex:1}
 button{background:#126153;color:white;cursor:pointer}article{padding:16px;flex-wrap:wrap}
 strong{overflow-wrap:anywhere}small{display:block;color:#516961}a:hover{text-decoration-thickness:2px}
 blockquote{margin:0;flex-basis:100%;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #80b9a9;padding-left:14px}
-label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
-#answer{padding:18px;background:#e6f3ed;border-left:4px solid #126153;margin:16px 0;overflow-wrap:anywhere}
+label{display:block;margin-top:18px}
+#answer{padding:18px;background:#e6f3ed;border-radius:12px;margin:16px 0;overflow-wrap:anywhere}
 #answer h2{font-size:18px;margin:0}#answer p{margin:8px 0}
 #leave{margin-top:28px;padding:20px;background:white;border:1px solid #dce5e0;border-radius:12px}
 #leave h2{margin:0;font-size:21px}#leave form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -22,21 +23,43 @@ label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 #leave label:last-of-type,#leave form button{grid-column:1/-1}
 #leave details{padding:12px 0;border-top:1px solid #dce5e0;overflow-wrap:anywhere}
 #leave summary{cursor:pointer;font-weight:600}#leave [hidden]{display:none}
+.brand,.receipt-title{display:flex;gap:10px;align-items:center}
+.receipt-title{justify-content:space-between;margin-top:12px;border-top:1px solid #dce5e0;padding-top:20px}
+h3{margin:0}h1+p,#availability,.hint{color:#455f58;margin:6px 0 16px}
+#lookup{display:grid;grid-template-columns:230px minmax(0,1fr) auto;gap:10px;padding:8px 0 18px}
+input,select,button{min-height:46px;font:inherit;border-radius:9px}
+select{padding:10px;color:inherit;background:white;border:1px solid #c9dad5;max-width:100%}
+button{font-weight:600;padding:10px 18px}
+button:hover{background:#0b4b41}button:disabled{opacity:.65;cursor:wait}
+#reload{background:white;color:#126153;border:1px solid #aac8bd}
+#reload:hover{background:#eaf3ee}
+input::placeholder{color:#576e66}
+:focus-visible{outline:3px solid #b95a30;outline-offset:3px}
+#request label{margin:0;font-weight:600}#request input{margin-top:5px;font-weight:400}
+#feedback:empty{display:none}
+#receipts small{margin:5px 0}
+#receipts:empty::before{content:"No saved requests yet.";color:#516961}
+article strong{min-width:0}article small{font-weight:400}
+@media(max-width:650px){
+#lookup{grid-template-columns:minmax(0,1fr) auto}#contents{grid-column:1/-1}
+#leave{padding:16px}#leave form{grid-template-columns:minmax(0,1fr)}
+.receipt-title{flex-wrap:wrap}main{padding-top:22px}button{padding:10px 14px}
+}
 </style>
-<header><nav><b>Nexus</b><a href="/logout">Sign out</a></nav></header>
+<header><nav><b class="brand"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><path fill="currentColor" d="M2 31V3h8l14 16V3h8v28h-8L10 15v16Z"/><path fill="#ff835a" d="M2 3h8l7 8-5 5z"/></svg>Nexus</b><a href="/logout">Sign out</a></nav></header>
 <main>
 <h1>Shared backups</h1>
 <p>Saved copies only. Private documents are excluded. Copies expire 24 hours after the last catalog check.</p>
 <p id="state" role="status">Checking backup storage…</p>
-<label>Search by
-<select id="contents" style="font:inherit;padding:8px;max-width:100%">
+<form id="lookup">
+<select id="contents" aria-label="Search by">
 <option value="">File name</option>
 <option value="passages">Exact phrase in plain text</option>
 <option value="questions">Question about plain text</option>
-</select></label>
-<form><input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
+</select>
+<input type="search" aria-label="Search shared backups" maxlength="150" placeholder="Search by file name"><button>Search</button></form>
 <aside id="answer" aria-live="polite" hidden></aside>
-<section aria-label="Saved documents"></section>
+<section aria-label="Saved documents" aria-live="polite"></section>
 <section id="leave" hidden aria-labelledby="leave-title">
 <h2 id="leave-title">Leave requests during an outage</h2>
 <p id="availability"></p>
@@ -47,8 +70,8 @@ label{display:block;margin-top:18px}input[type=checkbox]{accent-color:#126153}
 <button>Save for submission</button>
 </form>
 <p id="feedback" role="status"></p>
-<button type="button" id="reload">Refresh status</button>
-<p>Latest 30 requests. Submitted means Nexus received the request. Your manager still decides.</p>
+<div class="receipt-title"><h3>Recent requests</h3><button type="button" id="reload">Refresh status</button></div>
+<p class="hint">Your latest 30 requests. Submitted means Nexus received the request. Your manager still decides.</p>
 <div id="receipts"></div>
 </section>
 </main>
@@ -86,6 +109,7 @@ contents.onchange=()=>{
 }
 async function refresh(){
   answer.hidden=true
+  state.removeAttribute('data-ready')
   list.replaceChildren()
   const passages=!!contents.value, questions=contents.value==='questions'
   if(passages&&!query.value.trim()){list.textContent='Enter text to search.';return}
@@ -103,7 +127,8 @@ async function refresh(){
     list.replaceChildren()
     if(!data.checkedAt){state.textContent='No verified snapshot yet. Try again in a minute.';return}
     const status={SOURCE_UNAVAILABLE:'Source unavailable. These copies may be stale.',PARTIAL:'Some files could not be verified.',SYNCED:'Saved snapshot.'}
-    state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'. '+data.skipped+' shared files omitted.'
+    state.dataset.ready=String(!data.expired&&data.status==='SYNCED')
+    state.textContent=(data.expired?'Snapshot expired. Downloads disabled.':status[data.status])+' Last catalog check '+new Date(data.checkedAt).toLocaleString()+'.'+(data.skipped?' '+data.skipped+' shared files omitted.':'')
     if(data.expired)return
     if(questions){
       showAnswer(responseData.answer,data.documents)

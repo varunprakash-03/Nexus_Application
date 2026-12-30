@@ -2,7 +2,25 @@
 
 ChaosMind is a local resilience lab built around Nexus, a fictional employee portal. It demonstrates how employees can retrieve verified shared files and queue leave during an outage, and how engineers can investigate the incident using read-only evidence.
 
-[Architecture and data flow](docs/PROJECT_CONTEXT.md) · [Measured results and demo](docs/portfolio.md) · [Engineering decisions](docs/adr) · [CI](#document-service-ci)
+## Start here
+
+**Open the offline handbook** by double-clicking `docs/index.html` in your checkout. It has copyable commands, local service links, a printable guide and 24 interview questions with expandable answers. No server or sign-in is needed to read it. On GitHub, use the Markdown chapters below.
+
+| I want to… | Read |
+|---|---|
+| Start the portal and backup on Windows | [Setup, sign-in and troubleshooting](docs/start.md) |
+| Connect pgAdmin or DBeaver | [Database settings and read-only SQL](docs/databases.md) |
+| Understand the code | [Modules and technology choices](docs/modules.md) · [Architecture diagrams](docs/PROJECT_CONTEXT.md) |
+| Show the project | [Guided demo](docs/demo.md) · [Measured results and resume bullets](docs/portfolio.md) |
+| Prepare for an interview | [24 technical questions](docs/interview.md) · [Engineering decisions](docs/adr) · [CI](#document-service-ci) |
+
+From the repository root in Windows PowerShell, start the guide with one command.
+
+```powershell
+Start-Process .\docs\index.html
+```
+
+To edit the handbook, update the Markdown chapters or `docs/handbook/layout.html`. Run `npm.cmd ci --prefix docs/handbook` once and `npm.cmd run build --prefix docs/handbook` after edits. Commit the rebuilt HTML with the sources.
 
 ## Phase 8 · Access checks and download benchmark
 
@@ -13,6 +31,8 @@ Run this from the repository root on Windows with Java 21, Docker Desktop in Lin
 ```
 
 The drill builds both services, starts an isolated Compose project, verifies access rules and times downloads of a fictional 64 KiB document. It stops only the lab Nexus container, checks that backup reads still work, and restores Nexus before teardown. Run again without `-Build` to reuse the staged JARs. Each successful run saves `portfolio.json` under the printed local test-results folder. No API keys or development services are needed.
+
+For concurrent sessions, use `.\outage-lab.ps1 -Scenario Portfolio -Clients 4`. The lab supports 1–8 clients. Each uses a separate signed-in session for the same fictional employee. The default remains one client.
 
 ## Phase 7.1 · Automated recovery drill
 

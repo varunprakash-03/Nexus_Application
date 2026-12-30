@@ -7,6 +7,6 @@
 5. Read-only FastAPI and LangGraph workflow, offline reports, Gemini replay, PostgreSQL history, MCP tools, local HTTP monitoring, React operations dashboard and offline diagnosis checks. Held-out model evaluation across fault types remains open.
 6. Authorized plain text excerpts, revision downloads, local hybrid retrieval and source-checked local answers implemented. Broader answer quality evaluation remains open.
 7. Local deferred employee leave implemented with audit history, bounded retries and idempotent Nexus delivery. Verified the isolated outage, backup restart, automatic submission and duplicate replay drill.
-8. Local access checks, single-client download benchmarks, architecture diagrams, demo guide and interview notes implemented. CI remains scoped to the Document Service. Concurrency testing and deployment remain open.
+8. Local access checks, single-client and four-session download measurements, architecture diagrams and an offline Windows handbook implemented. CI remains scoped to the Document Service. Multi-identity load testing and deployment remain open.
 
 The twelve-week estimate is flexible. Record measurements separately from goals.

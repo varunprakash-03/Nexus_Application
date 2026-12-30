@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChaosMind · Project handbook</title>
+<style>
+:root{--pine:#103f39;--green:#126153;--line:#d8e4dc;--muted:#526961;--wash:#f3f7f3;--bar:72px;scroll-padding-top:calc(var(--bar) + 26px);scrollbar-color:#90afa2 var(--wash);font:16px/1.65 "Segoe UI",Arial,sans-serif;color:#203d37}
+*{box-sizing:border-box}
+body,h1,h2,h3,pre{margin:0}
+::selection{background:#b8e6d2;color:#123832}
+a{color:#075f51;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #c96832;outline-offset:3px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+header{background:var(--pine);color:white;position:sticky;z-index:2;top:0}
+.bar,.shell{max-width:1460px;margin:auto}
+.bar,.brand{display:flex;align-items:center}
+.bar{height:var(--bar);padding:0 3vw;gap:24px}
+.brand{gap:12px;font-size:22px;font-weight:700;color:inherit;text-decoration:none;letter-spacing:-.035em}
+.bar span{border-left:1px solid #6b9286;padding-left:22px;color:#dbede5}
+.bar button{margin-left:auto;border:1px solid #84a79e;border-radius:9px;padding:6px 14px;font-size:14px;font-weight:600}
+.bar button:hover{background:#296054}
+.shell{display:grid;grid-template-columns:245px minmax(0,1fr) 205px;gap:clamp(30px,4vw,72px);padding:0 3vw}
+nav,aside{position:sticky;top:var(--bar);height:calc(100vh - var(--bar));overflow:auto;padding:42px 0}
+nav{border-right:1px solid var(--line);padding-right:24px}
+nav a,aside a{display:block;text-decoration:none;color:var(--muted);font-size:15px}
+nav a{padding:9px 12px;font-weight:600;border-radius:9px}
+nav a:hover,aside a:hover{color:var(--pine);background:var(--wash)}
+nav a[aria-current]{background:#daeee5;color:#0d5749}
+nav h2,aside h2{margin:0 0 12px;font-size:15px;letter-spacing:0}
+nav h2{padding-left:12px}
+nav .apps{margin:26px 0 0;border-top:1px solid var(--line);padding-top:24px}
+.apps a{font-weight:400;display:flex;justify-content:space-between;gap:10px}
+.apps small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+aside a{padding:7px 6px;font-size:14px;line-height:1.45}
+aside h2{padding-left:6px}
+main{min-width:0;padding:42px 0 120px}
+article{overflow-wrap:anywhere}
+h1,h2,h3{color:var(--pine);line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(34px,3.6vw,52px);letter-spacing:-.04em}
+h1+p{font-size:19px;color:#375e53;line-height:1.55}
+main h2{font-size:26px;letter-spacing:-.025em;margin:45px 0 13px;padding-top:26px;border-top:1px solid var(--line)}
+h3{font-size:19px;margin:28px 0 6px}
+p,li{max-width:74ch}
+p{margin:13px 0}
+li{margin-bottom:10px;padding-left:5px}
+li::marker{font-weight:bold;color:var(--green)}
+ol,ul{padding-left:22px}
+strong{color:var(--pine)}
+code{font: .9em/1.6 Consolas,monospace;background:#eaf2ed;padding:2px 5px;border-radius:4px}
+pre{position:relative;background:#122f2b;color:#eefbf4;margin:20px 0;padding:46px 20px 18px;border-radius:12px}
+pre code{background:none;padding:0;display:block;white-space:pre;overflow:auto;font-size:14px;line-height:1.8}
+pre span,pre button{position:absolute;font-size:13px;top:10px;color:#b5dbcb}
+pre button{right:14px;padding:1px 9px;font-weight:600;color:white;border:1px solid #658a80;border-radius:6px}
+pre button:hover{background:#35665b}
+.scroll{overflow:auto;margin:20px 0}
+table{border-collapse:collapse;font-size:14px;line-height:1.55;text-align:left;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:11px;vertical-align:top;border-bottom:1px solid var(--line);min-width:92px;overflow-wrap:normal}
+td code{overflow-wrap:anywhere}
+th{color:var(--pine);background:#eaf3ee}
+tr:nth-child(even){background:#f8faf8}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{color:var(--pine);font-size:18px;font-weight:600;cursor:pointer}
+summary::marker{color:var(--green)}
+details[open] p{color:#314e47}
+#next{display:inline-block;margin-top:36px;padding:11px 18px;border-radius:9px;background:var(--green);color:white;text-decoration:none;font-weight:600}
+#next:hover{background:var(--pine)}
+@media(max-width:1150px){.shell{grid-template-columns:222px minmax(0,1fr)}aside{display:none}}
+@media(max-width:800px){
+:root{--bar:60px}
+.bar{padding:0 18px}.bar span{display:none}.bar button{font-size:13px;padding:5px 9px}
+.shell{display:block;padding:0 18px}
+nav{position:static;height:auto;padding:15px 0 2px;border:0}
+nav h2{display:none}nav .apps{margin:8px 0 0;padding:6px 0}
+#chapters,.apps{display:flex;overflow:auto;gap:3px;padding-bottom:4px}
+nav a{white-space:nowrap;font-size:14px;padding:7px 9px}
+.apps small{display:none}.apps a{text-decoration:underline}
+main{padding-top:16px}main h2{font-size:23px;margin-top:30px;padding-top:20px}
+h1+p{font-size:17px}pre{padding-left:14px;padding-right:14px}pre code{font-size:13px}
+}
+@media print{
+@page{size:A4;margin:17mm}
+header,nav,aside,#next,pre button{display:none!important}
+.shell,main,article[hidden]{display:block;padding:0}
+article+article{break-before:page}
+:root{font-size:10.5pt;line-height:1.45}
+h1{font-size:25pt}main h2{font-size:16pt;margin-top:18px;padding-top:12px}
+h1+p{font-size:12pt}h1,h2,h3,summary{break-after:avoid}
+pre,details,tr{break-inside:avoid}details{padding:8px 0}summary{font-size:12pt}
+pre{background:#eef3ef;color:var(--pine);padding:30px 10px 8px}
+pre span{color:var(--green);top:4px}pre code{white-space:pre-wrap;overflow-wrap:anywhere;font-size:9pt}
+.scroll{overflow:visible}table{font-size:9pt}td,th{min-width:0;padding:6px;overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="#start"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34"><path fill="#eef6e7" d="M2 31V4h6l18 18V4h6v27h-6L8 13v18z"/><circle fill="#ff946d" cx="17" cy="6" r="4"/></svg>ChaosMind</a>
+<span>Project handbook</span>
+<button id="print">Print full guide</button></div></header>
+<div class="shell">
+<nav aria-label="Handbook">
+<h2>Chapters</h2><div id="chapters"><a href="#start">Start on Windows</a>
+<a href="#databases">Connect databases</a>
+<a href="#modules">How it works</a>
+<a href="#demo">Guided demo</a>
+<a href="#interview">Interview practice</a>
+<a href="#portfolio">Measured results</a></div>
+<div class="apps"><h2>Open locally</h2></div>
+</nav>
+<main tabindex="-1"><article id="start"><h1>Run ChaosMind on Windows</h1>
+<p>Start with <strong>Nexus</strong>, the employee portal. Once you can upload a document, add the backup service. Monitoring, AI and the outage lab can wait. Use fictional data throughout.</p>
+<h2 id="start-1">Prepare each PC</h2>
+<p>Each developer needs their own checkout and Docker Desktop with Linux containers running. Use Windows PowerShell. Install a JDK 21 such as Temurin, Node.js with npm and Git. Node 26 was used for the latest drill. The repository includes Maven Wrapper. Docker supplies PostgreSQL and SeaweedFS. Chrome is needed for automated browser drills. Python 3.12 and uv are for engineering tools and optional local AI.</p>
+<p>For a new developer, use a checkout that contains this guide and the launchers. Local commits are only available to other people after they receive that revision. Never transfer <code>.env</code>, secrets folders, model caches, database volumes or personal evidence between PCs.</p>
+<p>Open the repository folder in VS Code and choose <strong>Terminal → New Terminal</strong>. Check the folder first. Every command here runs from the directory containing <code>portal.ps1</code>. If your checkout is elsewhere, change only the first line.</p>
+<pre><code class="language-powershell">Set-Location C:\Users\Varun\ChaosMind
+Test-Path .\portal.ps1
+java -version
+node --version
+npm.cmd --version
+docker compose version
+docker info --format &#39;{{.OSType}}&#39;
+</code></pre>
+<p>Expect True, Java 21, version numbers and linux. If Docker is unavailable, start Docker Desktop and wait until its engine is ready. The first build needs internet access for dependencies and container images. The core demo needs no cloud account or API key.</p>
+<h2 id="start-2">Terminal 1 · Start the employee portal</h2>
+<pre><code class="language-powershell">.\portal.ps1 -Build -Recovery
+</code></pre>
+<p>The launcher prepares ignored local settings, starts the primary database and object store, builds React, runs Maven verification, and starts Spring Boot. Leave the window running. Open <a href="http://127.0.0.1:18082/">Nexus</a> after Spring reports startup. A long-running terminal is expected.</p>
+<ol>
+<li>Open the ignored root <code>.env</code> file privately in your editor. Use username <strong>employee</strong> and the value beside <code>CM_EMPLOYEE_PASSWORD</code>. For the supervisor use <strong>manager</strong> and <code>CM_MANAGER_PASSWORD</code>. Copy only the value. Keep it out of screenshots, logs and chat.</li>
+<li>Create a UTF-8 file called <code>leave-policy.txt</code> containing “Employees receive 18 days of annual leave.” Upload it as <strong>Shared</strong>. Upload a different fictional file as <strong>Private</strong>.</li>
+<li>Verify both downloads. In a separate private browser window, sign in as manager. Only the shared file should appear there.</li>
+</ol>
+<p>A clean checkout gets generated settings. Empty demo login entries are filled during startup. Existing storage passwords must continue to match their volumes. Keep <code>.env</code> and <code>secrets/leave.properties</code> on this PC. Recovery is optional. Omit <code>-Recovery</code> from both app launchers if you only need documents.</p>
+<h2 id="start-3">Terminal 2 · Start shared backups</h2>
+<p>Open a second PowerShell terminal at the same repository root.</p>
+<pre><code class="language-powershell">.\continuity.ps1 -Build -Recovery
+</code></pre>
+<p>Open <a href="http://127.0.0.1:18083/">Shared backups</a>. Sign in again as employee. The backup uses its own login session. Wait for a successful catalog check and refresh. Select <strong>Exact phrase in plain text</strong>, enter <strong>annual leave</strong>, and download the cited revision. The private file should be absent. PostgreSQL stores the verified copy independently of the original object.</p>
+<p><strong>After the first build</strong>, use these commands in separate windows to reuse the JARs. Add <code>-Build</code> after a code change. Stop the old instance in its own window before restarting it.</p>
+<pre><code class="language-powershell">.\portal.ps1 -Recovery
+</code></pre>
+<pre><code class="language-powershell">.\continuity.ps1 -Recovery
+</code></pre>
+<h2 id="start-4">Optional · Local document answers</h2>
+<p>Check Python and uv. On a new PC, the final command downloads and verifies two local models and their runtime. Run it only when you want this feature.</p>
+<pre><code class="language-powershell">uv --version
+uv python find 3.12
+.\ai\embeddings\setup.ps1 -Answers
+</code></pre>
+<p>Start or restart continuity. Select <strong>Question about plain text</strong> and ask “How many days of annual leave do employees receive?” A supported result quotes the source sentence with a download link. If the models are missing, the page still supports keyword search. A refusal means it could not verify an answer. Questions appear in local request URLs. Use fictional text.</p>
+<h2 id="start-5">Terminals 3–5 · Engineering view</h2>
+<p>Keep both applications running. Use separate windows for the long-running servers below. The monitoring command starts Docker services in the background and returns.</p>
+<p><strong>Terminal 3</strong> starts the detector. Open <a href="http://127.0.0.1:18085/api/status">probe status</a> and wait for samples.</p>
+<pre><code class="language-powershell">.\detector.ps1 -Build
+</code></pre>
+<p><strong>Terminal 4</strong> starts metrics storage and Grafana, then runs the investigator with its separate history database.</p>
+<pre><code class="language-powershell">.\monitoring.ps1
+.\investigator.ps1 -Port 18087
+</code></pre>
+<p>Open <a href="http://127.0.0.1:19090/targets">Prometheus targets</a>, <a href="http://127.0.0.1:13000/d/chaosmind/overview">Grafana</a> and <a href="http://127.0.0.1:18087/docs">investigator API</a>. Grafana uses <strong>admin</strong> and the private file <code>infrastructure/monitoring/secrets/grafana_admin</code>. The standalone investigator defaults to 18086. Use <strong>18087</strong> for this walkthrough because the dashboard expects it.</p>
+<p><strong>Terminal 5</strong> runs the operations dashboard.</p>
+<pre><code class="language-powershell">.\dashboard.ps1 -Build
+</code></pre>
+<p>Open <a href="http://127.0.0.1:18088/">Operations</a>. A new PC may have no archived incidents. An empty <a href="http://127.0.0.1:18087/incidents">active list</a> is normal when healthy. Compare it with <a href="http://127.0.0.1:18087/incidents/history">incident history</a>. A lab has its own detector and its finished reports are imported separately.</p>
+<h2 id="start-6">Optional · Verify MCP and the investigator</h2>
+<p>Run these from a spare terminal. The MCP check needs the history API running on 18087. MCP uses a local process over standard input and output. There is no MCP browser page.</p>
+<pre><code class="language-powershell">.\investigator.ps1 -Test
+.\investigator.ps1 -Evaluate
+.\mcp.ps1 -Test
+.\mcp.ps1 -Check -Port 18087
+</code></pre>
+<h2 id="start-7">Stop and resume safely</h2>
+<p>Use Ctrl+C in each foreground server window. Once those servers have stopped, these commands stop background services and preserve their data. Use only the lines for stacks you started.</p>
+<pre><code class="language-powershell">docker compose -f infrastructure/monitoring/compose.yaml stop
+docker compose -f infrastructure/history/compose.yaml stop
+docker compose --profile continuity stop
+</code></pre>
+<p>Rerun the launchers to resume. Do not remove volumes to resolve an authentication problem. The isolated lab handles its own cleanup.</p>
+<h2 id="start-8">Fix common startup issues</h2>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PowerShell cannot find the script</td>
+<td>Run <code>Get-Location</code> and <code>Test-Path .\portal.ps1</code>. Move to the repository root.</td>
+</tr>
+<tr>
+<td>Script execution blocked</td>
+<td>Check <code>Get-ExecutionPolicy -List</code>. Use an approved PowerShell configuration. Avoid changing machine-wide policy.</td>
+</tr>
+<tr>
+<td>Port in use or WinError 10048</td>
+<td>Check the existing window and URL first. Reuse that instance or stop it with Ctrl+C.</td>
+</tr>
+<tr>
+<td>Login fails</td>
+<td>Use employee or manager with the matching local entry. Restart both apps after changing a login. Check for duplicate keys or empty credentials.</td>
+</tr>
+<tr>
+<td>Database refuses a connection</td>
+<td>Start the correct launcher. Check the host port and Docker health using the database guide.</td>
+</tr>
+<tr>
+<td>No backup documents</td>
+<td>Confirm Shared visibility, successful sync, eligible size and snapshot age. Retry a filename search without filters.</td>
+</tr>
+<tr>
+<td>Leave stays queued</td>
+<td>Start both apps with <code>-Recovery</code> from this checkout. Wait for readiness and a polling interval. Refresh the status before retrying.</td>
+</tr>
+<tr>
+<td>No model answer</td>
+<td>Try exact phrase search first. Verify UTF-8 plain text, local model setup and the availability of an unambiguous source sentence.</td>
+</tr>
+<tr>
+<td>Maven cannot replace a JAR</td>
+<td>Stop the previous application instance that owns the file. Rebuild from the repository root.</td>
+</tr>
+</tbody></table></div>
+<p>To identify a listener without stopping it, replace the port with the one from the message.</p>
+<pre><code class="language-powershell">Get-NetTCPConnection -LocalPort 18087 -State Listen | Select-Object LocalPort,OwningProcess
+</code></pre>
+</article>
+<article id="databases"><h1>Connect the databases on your PC</h1>
+<p>Each developer runs their own Docker containers. <strong>You do not need to install PostgreSQL on Windows or manually create the application tables.</strong> Choose either pgAdmin Desktop or DBeaver Desktop if you want to inspect the data. Both are clients. The database servers run in Docker.</p>
+<h2 id="databases-1">What the names mean</h2>
+<p>A <strong>container</strong> runs a server. A Docker <strong>volume</strong> keeps its data across restarts. The <strong>port</strong> tells your Windows client which server to contact. A <strong>database</strong> holds related data. A <strong>schema</strong> groups tables inside that database. Three independent PostgreSQL servers can all listen on port 5432 internally because Windows exposes them through three different ports.</p>
+<p>All connection rows use <strong>PostgreSQL</strong>, host <strong>127.0.0.1</strong>. Use these settings from a desktop client on the same Windows PC. Pick the actual value from the local entry specified, never the name of the variable.</p>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Saved connection</th>
+<th>Port</th>
+<th>Database</th>
+<th>Username</th>
+<th>Schema</th>
+<th>Password source</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Nexus primary</td>
+<td>15432</td>
+<td>nexus</td>
+<td>nexus</td>
+<td>nexus_portal</td>
+<td>Root <code>.env</code> → <code>CM_DB_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Shared backups</td>
+<td>25432</td>
+<td>continuity</td>
+<td>continuity</td>
+<td>public</td>
+<td>Root <code>.env</code> → <code>CM_BACKUP_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Incident archive</td>
+<td>35432</td>
+<td>investigations</td>
+<td>cm_investigator</td>
+<td>investigation_history</td>
+<td>File <code>infrastructure/history/secrets/investigator</code></td>
+</tr>
+</tbody></table></div>
+<p>The employee and manager passwords are application logins. They cannot log into PostgreSQL. The history role is <strong>cm_investigator</strong>. Keep its separate bootstrap administrator credential private. Never paste secrets into chat, connection URLs, screenshots or scripts committed to Git.</p>
+<h2 id="databases-2">Step 1 · Let the applications initialize storage</h2>
+<p>Use the <a href="#start">Windows run guide</a>. Start Nexus and continuity in separate terminals. Start the investigator for the third database. The main portal and continuity use Flyway to apply numbered SQL migrations. The history container creates a dedicated role and schema on its first initialization. The investigator creates and updates its tables on startup.</p>
+<p>In a spare window run the first command for the employee systems. Run the second after starting the investigator.</p>
+<pre><code class="language-powershell">docker compose --profile continuity ps
+docker compose -f infrastructure/history/compose.yaml ps
+</code></pre>
+<p>Look for <strong>db</strong>, <strong>continuity-db</strong>, <strong>objects</strong> and <strong>history-db</strong>. Confirm the port mappings and PostgreSQL health. If only Nexus is running, the backup and archive containers may be absent. You can connect one at a time.</p>
+<h2 id="databases-3">Step 2A · Register a server in pgAdmin</h2>
+<ol>
+<li>Open the desktop app. Its local master password, if requested, protects saved connections. The server password comes from the table above.</li>
+<li>Right-click <strong>Servers</strong> and choose <strong>Register → Server</strong>. On <strong>General</strong>, enter a label such as <strong>Nexus primary</strong>.</li>
+<li>Open <strong>Connection</strong>. Enter <strong>Host name/address</strong> as <code>127.0.0.1</code>, <strong>Port</strong> as <code>15432</code>, <strong>Maintenance database</strong> as <code>nexus</code>, and <strong>Username</strong> as <code>nexus</code>. Enter the matching password privately. Leave password saving off on a shared computer.</li>
+<li>Select <strong>Save</strong>. Expand <strong>Databases → nexus → Schemas → nexus_portal → Tables</strong>. Right-click the database and open <strong>Query Tool</strong>.</li>
+<li>Repeat with the backup and archive rows. Substitute all four connection fields and the password. Refresh the tree after a service first starts.</li>
+</ol>
+<p>See the <a href="https://www.pgadmin.org/docs/pgadmin4/latest/server_dialog.html">pgAdmin server dialog</a> for field descriptions.</p>
+<h2 id="databases-4">Step 2B · Create a connection in DBeaver</h2>
+<ol>
+<li>Choose <strong>Database → New Database Connection</strong> and select <strong>PostgreSQL</strong>.</li>
+<li>Use host-based configuration. Copy <strong>Host</strong>, <strong>Port</strong>, <strong>Database</strong>, <strong>Username</strong> and the corresponding password from the mapping above. Start with <code>127.0.0.1</code>, <code>15432</code>, <code>nexus</code>, <code>nexus</code>.</li>
+<li>Select <strong>Test Connection</strong>. DBeaver may offer its PostgreSQL driver on first use. Use the driver approved for your computer. Select <strong>Finish</strong> after a successful test.</li>
+<li>In <strong>Database Navigator</strong>, expand your connection and the correct database, then <strong>Schemas → nexus_portal → Tables</strong>. Open an SQL editor on that connection.</li>
+<li>Repeat for <strong>continuity</strong> and <strong>investigations</strong>. Make the connection names distinct so you can see which database an editor is using.</li>
+</ol>
+<p>See the <a href="https://dbeaver.com/docs/dbeaver/Create-Connection/">DBeaver connection wizard</a>. Use one client or the other. The applications do not need either client running.</p>
+<h2 id="databases-5">Step 3 · Verify the right connection</h2>
+<p>Run this in each connection. Every example in this guide reads data only. Development roles have broader privileges than these queries need.</p>
+<pre><code class="language-sql">SELECT current_database() AS database_name, current_user AS login,
+       current_schema() AS default_schema;
+
+SELECT table_schema, table_name
+FROM information_schema.tables
+WHERE table_schema IN (&#39;nexus_portal&#39;, &#39;public&#39;, &#39;investigation_history&#39;)
+  AND table_type = &#39;BASE TABLE&#39;
+ORDER BY table_schema, table_name;
+</code></pre>
+<p>A desktop client can default to <strong>public</strong> even when the portal connects to <strong>nexus_portal</strong>. The queries below explicitly name their schema. Do not change the server search path to fix an empty tree.</p>
+<h2 id="databases-6">Step 4 · Follow a document through the system</h2>
+<p>Upload one Shared and one Private fictional file. Use the <strong>Nexus primary</strong> editor. The application stores document identity and visibility in one table, and a row per revision in another. The uploaded bytes live in the SeaweedFS bucket named <strong>documents</strong>.</p>
+<pre><code class="language-sql">SELECT d.id, d.classification, v.revision, v.size_bytes, v.checksum
+FROM nexus_portal.documents AS d
+JOIN nexus_portal.document_versions AS v ON v.document_id = d.id
+ORDER BY v.created_at DESC
+LIMIT 10;
+</code></pre>
+<p>Note the shared file ID, revision and checksum. Wait for the backup screen to report a successful check. Switch to <strong>Shared backups</strong> and run these queries.</p>
+<pre><code class="language-sql">SELECT checked_at, sync_status, skipped FROM public.sync_state;
+
+SELECT id, revision, octet_length(body) AS size_bytes, checksum
+FROM public.copies
+ORDER BY modified_at DESC
+LIMIT 10;
+</code></pre>
+<p>A selected shared revision should have matching ID, revision, byte count and checksum. A private item should never be copied. Only the latest eligible revision is retained. A file can be absent because of the 20 MiB budget or an unsuccessful verification. The query avoids dumping file contents.</p>
+<h2 id="databases-7">Step 5 · Trace leave and incident records</h2>
+<p>On <strong>Shared backups</strong>, inspect the request lifecycle. On <strong>Nexus primary</strong>, use the second query in its own editor. Compare <code>leave_id</code> with the primary <code>id</code> after submission. A backup receipt marked SUBMITTED can still correspond to a PENDING manager decision.</p>
+<pre><code class="language-sql">SELECT q.id, q.status, q.leave_id, e.attempt, e.detail, e.recorded_at
+FROM public.deferred_leave AS q
+JOIN public.leave_events AS e ON e.request_id = q.id
+ORDER BY e.recorded_at DESC
+LIMIT 20;
+</code></pre>
+<pre><code class="language-sql">SELECT id, request_key, starts, ends, status
+FROM nexus_portal.leave_requests
+ORDER BY created_at DESC
+LIMIT 10;
+</code></pre>
+<p>On <strong>Incident archive</strong>, run the next query. A zero count on a fresh PC is normal. The archive imports eligible local incident reports, not the portfolio or recovery benchmark files.</p>
+<pre><code class="language-sql">SELECT application, origin, target, count(*) AS incidents,
+       count(*) FILTER (WHERE resolved IS NULL) AS without_resolution
+FROM investigation_history.incidents
+GROUP BY application, origin, target
+ORDER BY application, origin, target;
+</code></pre>
+<p>An unresolved archived event is not proof of a current outage. Check the detector for live status.</p>
+<h2 id="databases-8">Storage ownership and locations</h2>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>How it connects</th>
+<th>What persists</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Nexus</td>
+<td>Spring datasource and Flyway in <code>portal.ps1</code></td>
+<td>Volume <code>pg</code> holds employees, leave, documents, versions, pending uploads and retry keys</td>
+</tr>
+<tr>
+<td>SeaweedFS</td>
+<td>AWS S3 client at <code>http://127.0.0.1:18333</code></td>
+<td>Volume <code>objects</code> holds original bytes. This is an object API, so pgAdmin cannot browse it</td>
+</tr>
+<tr>
+<td>Continuity</td>
+<td>Spring datasource plus a read-only source connection in <code>platform/continuity-service/src/main/resources/application.properties</code></td>
+<td>Volume <code>continuity</code> holds selected bytes, sync state, queue and audit events</td>
+</tr>
+<tr>
+<td>Investigator</td>
+<td>Python psycopg in <code>ai/investigator/history.py</code></td>
+<td>Volume <code>history</code> holds application registrations, incidents, investigations and review receipts</td>
+</tr>
+<tr>
+<td>Detector and dashboard</td>
+<td>Detector keeps recent events in memory. Dashboard reads service APIs</td>
+<td>Neither needs another SQL connection</td>
+</tr>
+<tr>
+<td>Monitoring</td>
+<td>Prometheus scrapes the detector. Grafana queries configured sources</td>
+<td>Separate metrics and Grafana volumes. Loki and Tempo are optional lab services</td>
+</tr>
+<tr>
+<td>Local AI and MCP</td>
+<td>Local model files and constrained service calls</td>
+<td>No separate vector database. Embeddings are computed per question</td>
+</tr>
+</tbody></table></div>
+<p>Compose prefixes volume names with the project name. Do not connect to ports shown by disposable lab runs. Their data disappears at teardown. Browser tests use <code>nexus_tests</code>, and development continuity tests use <code>continuity_tests</code>. Keep both separate from the serving schemas.</p>
+<h2 id="databases-9">If the database connection fails</h2>
+<ul>
+<li><strong>Connection refused</strong> usually means the container is stopped, the mapped port is wrong, or Docker is starting. Check <code>docker compose --profile continuity ps</code>.</li>
+<li><strong>Password authentication failed</strong> means you reached a server. Recheck the row, username and local secret. An existing PostgreSQL volume retains its initialized password even if you edit the file. Recover the matching secret before attempting a planned rotation.</li>
+<li><strong>Database exists but no application tables</strong> usually means the Java service has not completed Flyway startup or the wrong schema is selected. Check the application terminal. Do not create replacement tables manually.</li>
+<li><strong>Port already in use</strong> calls for checking the existing listener before starting another instance. Within a Compose network services use their internal names and ports. The table above applies to desktop clients on Windows.</li>
+<li><strong>Moving to a second PC</strong> starts an independent empty environment. Git carries migrations and code. To preserve actual data you would need a planned database and object-store backup and restore. This project does not replicate across developer machines.</li>
+</ul>
+</article>
+<article id="modules"><h1>How the modules work together</h1>
+<p>Think about Maya, an employee trying to check the leave policy and book time off. The normal portal handles both tasks. If Nexus stops, she can read a previously saved policy and queue her request. Meanwhile an engineer needs to know which dependency failed. ChaosMind keeps the employee and engineering paths separate.</p>
+<h2 id="modules-1">The whole system at a glance</h2>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>Implementation</th>
+<th>What it solves</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Employee portal</td>
+<td>React 19, TypeScript, Vite, Lucide</td>
+<td>Files, profiles, versions, leave and approvals in one interface</td>
+</tr>
+<tr>
+<td>Nexus backend</td>
+<td>Java 21, Spring Boot, Spring MVC, Security, Bean Validation</td>
+<td>One authenticated application owns the business rules</td>
+</tr>
+<tr>
+<td>Primary persistence</td>
+<td>PostgreSQL 17, Flyway, JPA/Hibernate, Spring JDBC</td>
+<td>Durable metadata, transactions, relationships and retry records</td>
+</tr>
+<tr>
+<td>File storage</td>
+<td>SeaweedFS, S3-compatible API, AWS SDK for Java</td>
+<td>Stores original bytes independently of searchable metadata</td>
+</tr>
+<tr>
+<td>Continuity</td>
+<td>Separate Spring Boot process, PostgreSQL, plain HTML/CSS/JavaScript</td>
+<td>Serves shared copies and stores deferred leave without a live portal</td>
+</tr>
+<tr>
+<td>Retrieval and answers</td>
+<td>Python 3.12, NumPy, tokenizers, ONNX Runtime, MiniLM and FLAN-T5 Small</td>
+<td>Local search and source-checked answers without an external document API</td>
+</tr>
+<tr>
+<td>Detection</td>
+<td>Java, Spring scheduling, HTTP client, Actuator and Micrometer</td>
+<td>Tracks timeouts, failure streaks and recoveries</td>
+</tr>
+<tr>
+<td>Observability</td>
+<td>Prometheus, Grafana, OpenTelemetry, Loki, Tempo</td>
+<td>Connects state changes with a failed request&#39;s logs and trace in the lab</td>
+</tr>
+<tr>
+<td>Investigator</td>
+<td>FastAPI, Pydantic, HTTPX, LangGraph, Uvicorn, psycopg</td>
+<td>Collects bounded evidence and records diagnoses and uncertainty</td>
+</tr>
+<tr>
+<td>Tool interface</td>
+<td>Python MCP SDK over stdio, optional Gemini replay</td>
+<td>Allows trusted tools to read selected evidence without controlling infrastructure</td>
+</tr>
+<tr>
+<td>Operations frontend</td>
+<td>React, TypeScript, Vite and a FastAPI gateway</td>
+<td>Shows health, active incidents, history, evidence and recorded AI usage</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Maven Wrapper, JUnit, Mockito, Testcontainers, Playwright, Python unittest, GitHub Actions, JaCoCo</td>
+<td>Tests APIs, database behavior, browsers and failure scenarios</td>
+</tr>
+<tr>
+<td>Local runtime</td>
+<td>PowerShell, Docker Desktop, Compose, npm, uv</td>
+<td>Starts repeatable environments and keeps test services separate</td>
+</tr>
+</tbody></table></div>
+<h2 id="modules-2">Nexus and the Document Service</h2>
+<p><strong>Problem.</strong> People need the correct document version and must not see another employee&#39;s private files.</p>
+<p><strong>How it works.</strong> React sends same-origin HTTP requests. Spring Security authenticates the two demo accounts and uses a session. State-changing browser requests need a CSRF token. The server derives ownership from that session. Shared means all authenticated employees. Private means the owner alone. A manager role does not unlock an employee&#39;s files.</p>
+<ol>
+<li>For an upload, the backend validates the file, computes SHA-256 and records a pending upload. An optional UUID identifies a retried operation.</li>
+<li>The S3 client sends bytes to the local SeaweedFS bucket. The SQL transaction does not stay open for the transfer.</li>
+<li>Publication stores document and revision metadata and clears the pending entry in one transaction. A failure can leave unreferenced bytes. The journal gives cleanup a record to reconcile. Cleanup is disabled on the shared development bucket.</li>
+<li>A download checks access and resolves the revision. An older revision inherits the current document policy. Only the owner can append a revision.</li>
+</ol>
+<p><strong>Why split the stores?</strong> SQL is convenient for ownership, joins, version history and transactions. Object storage keeps binary bodies out of the main metadata tables. The cost is coordinating two systems that cannot commit atomically.</p>
+<p><strong>Read the code.</strong> <code>frontend/employee-portal/src/Library.tsx</code> and <code>services/document-service/document-service/src/main/java/com/chaosmind/document/</code>. Start with <code>Documents</code>, <code>UploadJournal</code>, <code>PortalSecurity</code> and <code>PortalController</code>.</p>
+<h2 id="modules-3">Profiles, leave and approval</h2>
+<p><strong>Problem.</strong> A user should submit leave for themselves and a manager should decide only eligible requests.</p>
+<p><strong>How it works.</strong> EmployeeService reads the profile and reporting line. WorkflowService locks the employee row, validates dates and rejects overlap with non-rejected leave. Manager decisions require both the manager role and the direct-report relationship. A conditional update changes only a pending request. Two simultaneous decisions cannot both succeed.</p>
+<p><strong>Why one application?</strong> Sharing a session and transaction boundary simplifies the demo. An outage of that process affects all three functions, motivating a separate continuity service. Start with <code>TimeOff.tsx</code> and <code>WorkflowService.java</code>.</p>
+<h2 id="modules-4">Shared snapshots</h2>
+<p><strong>Problem.</strong> A backup that calls the unavailable primary on every download cannot help an employee during a portal outage.</p>
+<p><strong>How it works.</strong> The continuity worker queries the primary catalog directly using a read-only connection. It selects the latest shared revisions, puts configured critical files first and scores the rest using usage, freshness, size and revision activity. It greedily fits copies into 20 MiB. Private files never enter ranking.</p>
+<p>The worker reuses verified unchanged bytes or fetches selected originals. It checks length and SHA-256 before publishing the snapshot in one backup transaction. The backup page reads its own database. It checks expiry, requested revision and checksum on download.</p>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Display</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>WAITING</td>
+<td>No completed catalog check yet</td>
+</tr>
+<tr>
+<td>SYNCED</td>
+<td>Selected copies verified at the reported check time</td>
+</tr>
+<tr>
+<td>PARTIAL</td>
+<td>Some selected bytes could not be verified. Those entries are omitted</td>
+</tr>
+<tr>
+<td>SOURCE_UNAVAILABLE</td>
+<td>The catalog could not be checked. Earlier verified copies may still be available</td>
+</tr>
+<tr>
+<td>Expired</td>
+<td>The 24-hour limit has passed. Downloads and passage reads stop</td>
+</tr>
+</tbody></table></div>
+<p>A successful empty catalog removes prior copies. A failed scan preserves the last usable snapshot. Revocation during a partition can therefore be delayed. The 20 MiB budget counts file bodies and excludes metadata. The service uses broad source credentials in this prototype. A read-only connection alone cannot enforce least privilege.</p>
+<p><strong>Read the code.</strong> In <code>platform/continuity-service</code>, follow <code>Source → Selection → Synchronizer → BackupController</code>.</p>
+<h2 id="modules-5">Local retrieval and grounded answers</h2>
+<p><strong>Problem.</strong> An employee may ask about a doctor visit even when the policy calls it medical reimbursement.</p>
+<ol>
+<li>The backup service checks the snapshot and reads eligible UTF-8 plain text files. It verifies the bytes before extracting overlapping windows of roughly 384 UTF-16 units with 64 units of overlap.</li>
+<li>Word coverage selects at most 48 candidates. MiniLM converts the question and passages into vectors. Similar directions indicate related meaning. The score weights cosine similarity at 70% and keyword coverage at 30%. The page shows at most ten distinct files.</li>
+<li>Weak or near-tied matches do not trigger a confident answer. For a strong match, FLAN-T5 Small proposes a short fragment from the top passage.</li>
+<li>The Java verifier looks for a unique matching source sentence, preserves surrounding qualifiers and builds the citation from the stored ID, revision and line. It withholds unsupported answers. The displayed sentence can still miss context in another paragraph.</li>
+</ol>
+<p>The model receives text locally through stdin and cannot change access policy. Each worker has a six-second deadline. Keyword, exact phrase and filename search remain available when inference cannot run. Vectors are computed on demand. This avoids another copy to revoke at the cost of repeated CPU work. A large document can crowd other candidates out of the shortlist.</p>
+<p><strong>Read the code.</strong> <code>TextExcerpt.java</code>, <code>QuestionSearch.java</code>, <code>GroundedAnswer.java</code> and <code>ai/embeddings/rank.py</code>.</p>
+<h2 id="modules-6">Deferred leave and recovery</h2>
+<p><strong>Problem.</strong> During a disruption, an employee needs confirmation that their request is saved. A timeout after a successful commit must not create two requests.</p>
+<p>The authenticated employee saves a future request to the backup database. The queue and its first audit event commit together. HTTP 202 means saved for delivery. The worker checks readiness at ten-second intervals. When ready, it locks a due row, skips rows another worker holds, and submits the same request UUID. The dedicated recovery credential is limited to the demo employee&#39;s leave operation.</p>
+<p>Nexus checks eligibility under the employee lock. A matching committed key and payload return the old ID. A changed payload conflicts. New writes still require valid dates and no overlap. Temporary failures retry after 10, 20, 40 and 80 seconds subject to polling. After five recorded unconfirmed attempts, or a permanent rejection, the employee sees a review state. Readiness failures do not consume a delivery attempt.</p>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Backup status</th>
+<th>Next action</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>QUEUED</td>
+<td>Wait for Nexus readiness. Keep the receipt</td>
+</tr>
+<tr>
+<td>RETRY</td>
+<td>Wait for the scheduled retry. Avoid creating another operation</td>
+</tr>
+<tr>
+<td>SUBMITTED</td>
+<td>Check the separate manager decision in Nexus</td>
+</tr>
+<tr>
+<td>REVIEW</td>
+<td>Compare the receipt with Nexus before any resubmission</td>
+</tr>
+</tbody></table></div>
+<p><strong>Read the code.</strong> <code>DeferredLeave.java</code>, <code>LeaveRecovery.java</code>, <code>leave.js</code>, <code>PortalController.java</code> and <code>WorkflowService.java</code>.</p>
+<h2 id="modules-7">Detection, metrics and traces</h2>
+<p><strong>Problem.</strong> A failed download can originate in the application, database or object store. A missing monitor can also leave an empty graph.</p>
+<p>Three independent HTTP probes check Nexus health, bucket reachability through Nexus and the backup sign-in page. Polls wait five seconds after completion. Three consecutive failures open an incident. Three consecutive successes close it. Invalid readings interrupt streaks. The first failure, detection and resolution have separate timestamps.</p>
+<p>Prometheus collects numeric state. Grafana makes trends visible. In the optional storage lab, the OpenTelemetry Java agent connects a request to a trace, Loki supplies a correlated warning and Tempo supplies the matching HTTP 503 span. The detector itself can fail. A missing scrape means loss of visibility. Bucket reachability cannot prove an individual file is readable.</p>
+<p><strong>Read the code.</strong> <code>platform/incident-detector</code>, <code>infrastructure/monitoring</code> and <code>infrastructure/lab</code>.</p>
+<h2 id="modules-8">Investigator, history, MCP and Gemini</h2>
+<p><strong>Problem.</strong> Engineers need consistent evidence during an incident and a way to inspect it after recovery.</p>
+<p>FastAPI accepts an incident ID. A fixed LangGraph workflow reads probe values just before failure and at investigation time. Where available it checks the bounded warning and trace. The deterministic assessment identifies one affected probe only when it changed from healthy to unavailable and both peers remain healthy. Otherwise it reports insufficient evidence. A probe identifies a symptom. It cannot prove the underlying cause.</p>
+<p>The detector holds recent events in memory. The investigator polls and imports completed eligible lab results into separate PostgreSQL history. Collection is best effort. A current list of <code>[]</code> can coexist with previous outages. Additional registered loopback applications get HTTP status monitoring only. Adding an application does not create its business probes or grant tenant isolation.</p>
+<p><strong>MCP</strong> means Model Context Protocol. A local client starts the Python server over standard input and output. Its seven tools list applications, read active incidents, read incident history and details, read investigation history and reports, and compare a baseline. They cannot stop containers or approve leave.</p>
+<p><strong>Gemini</strong> is optional for operator-controlled fictional Nexus reviews. Normal replay makes at most one request. MCP selection allows at most two. The model chooses one of two approved evidence views and the client binds the investigation ID. Only normalized observations are sent. Rules check the finding. There are no automatic retries or paid fallbacks. Use preview unless the operator has verified Free Tier eligibility. The flag alone cannot verify billing.</p>
+<p><strong>Read the code.</strong> <code>ai/investigator/investigator.py</code>, <code>history.py</code>, <code>applications.py</code>, <code>providers.py</code>, <code>mcp_review.py</code> and <code>ai/mcp-server/server.py</code>.</p>
+<h2 id="modules-9">Operations dashboard, test lab and CI</h2>
+<p>The React operations dashboard on 18088 reads the investigator on 18087 and live probes on 18085. It distinguishes current signals from archived events. It does not need a Gemini key. The dashboard, investigator and MCP are trusted local engineering tools. Do not expose them to a shared network.</p>
+<p>The lab builds JARs from staged sources, generates isolated credentials and random loopback ports, and creates a disposable Compose project. Playwright verifies user flows. A successful scenario saves evidence under <code>frontend/employee-portal/test-results</code>. Storage investigations can enter history. Recovery and portfolio reports stay separate. The runner cleans up only its lab.</p>
+<p>GitHub Actions runs the Document Service check for pushes and pull requests targeting main. A Java 21 Ubuntu runner restores Maven dependencies and runs the module wrapper through verify. Testcontainers supplies temporary PostgreSQL and SeaweedFS. Failures block a successful check. JaCoCo reports coverage without a gate. Frontend, AI and end-to-end lab checks remain separate. There is no automated deployment.</p>
+</article>
+<article id="demo"><h1>Present ChaosMind in ten minutes</h1>
+<p><strong>Opening pitch.</strong> “I built a local resilience lab around a fictional employee portal. I wanted to see which work could continue when the main application stopped. Employees can retrieve verified shared files and save leave requests. Engineers can inspect incidents, and the recovery worker prevents duplicate leave submissions. I tested those claims in disposable Docker projects.”</p>
+<h2 id="demo-1">Before the presentation</h2>
+<p>Run the <a href="#start">Windows setup</a> in advance. Leave Nexus and backup running if you want a live product walkthrough. The automated drills use their own isolated containers and loopback ports. Do not stop the development services to demonstrate a failure.</p>
+<p>From a spare PowerShell window at the repository root, prepare the lab and run two rehearsals. The first build and image downloads can take longer than a presentation slot.</p>
+<pre><code class="language-powershell">npm.cmd ci --prefix frontend/employee-portal
+.\outage-lab.ps1 -Scenario Portfolio -Clients 4 -Build
+.\outage-lab.ps1 -Scenario Recovery
+</code></pre>
+<p>Open only the evidence files, not your terminal history or credentials. Locate the two latest reports with this read-only command.</p>
+<pre><code class="language-powershell">foreach ($name in &#39;portfolio.json&#39;,&#39;recovery.json&#39;) {
+    Get-ChildItem &quot;frontend/employee-portal/test-results/cm-lab-*/$name&quot; |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+</code></pre>
+<h2 id="demo-2">Minutes 0–2 · The normal day</h2>
+<p>Open <a href="http://127.0.0.1:18082/">Nexus</a>. Show an employee&#39;s private and shared files. Use a second private browser window to show the manager can see only the shared one. Explain why permission to decide leave does not confer access to personal files. Open a previous revision to demonstrate version history.</p>
+<h2 id="demo-3">Minutes 2–4 · The continuity path</h2>
+<p>Open <a href="http://127.0.0.1:18083/">Shared backups</a>. Sign in separately. Point to the snapshot time. Search for <strong>annual leave</strong> and open the cited revision. If local models are installed, ask “How many days of annual leave do employees receive?” Explain that the displayed answer is a source sentence and the backend controls access.</p>
+<p>If no answer is verified, show exact phrase search. This is a useful fallback demonstration. A successful snapshot is not proof of live data. Revocations may lag for up to 24 hours after the last check.</p>
+<h2 id="demo-4">Minutes 4–6 · Show an actual outage</h2>
+<p>Run the following in the rehearsal terminal. The script stops only its own Nexus container. The regular portal should stay available.</p>
+<pre><code class="language-powershell">.\outage-lab.ps1 -Scenario Portfolio -Clients 4
+</code></pre>
+<p>Show the current report&#39;s <strong>checks</strong>, <strong>offlineBackup.verified</strong> and <strong>offlineBackup.p95Ms</strong>. Four independent sessions use the same fictional account. Each runs 50 timed downloads per path. Explain that p95 is the elapsed time at or below which 95% of samples fell. The test leaves the databases and object store running.</p>
+<h2 id="demo-5">Minutes 6–8 · Recover an employee request</h2>
+<pre><code class="language-powershell">.\outage-lab.ps1 -Scenario Recovery
+</code></pre>
+<p>Show the saved <strong>queued.png</strong> and <strong>submitted.png</strong> from this run&#39;s folder. The queue survived a backup process restart. The repeated operation returned the same leave ID. Check <strong>managerVisibleRequests</strong> equals one and <strong>leaveStatus</strong> is PENDING. This is delivery, not approval. The drill explicitly repeats the operation after commit. It does not physically drop a network reply.</p>
+<h2 id="demo-6">Minutes 8–10 · Explain the engineering tools</h2>
+<p>Show <a href="http://127.0.0.1:18088/">Operations</a> if the engineering stack is running. Compare the active list with historical incidents. Recovery and Portfolio do not populate the incident archive. For a richer recording, prepare a Storage investigation before the demo.</p>
+<pre><code class="language-powershell">.\investigator.ps1 -Evaluate
+</code></pre>
+<p>On a new PC, the synthetic checks work with no archive. Tell the interviewer which results are synthetic and which came from actual lab runs. Close by explaining why multiple containers on one laptop still share a failure domain.</p>
+<h2 id="demo-7">Optional deeper demo · Trace one download</h2>
+<p>First build the regular continuity JAR with <code>.\continuity.ps1 -Build</code> in its own terminal. Install the employee portal dependencies as above. The next exercise requires Docker resources for the telemetry stack, Python 3.12, uv and the verified OpenTelemetry agent. The telemetry launcher downloads missing lab assets. Use this only on a PC where those downloads are approved.</p>
+<pre><code class="language-powershell">uv sync --locked --no-python-downloads --project ai/investigator
+.\outage-lab.ps1 -Scenario Storage -Telemetry -Investigate -Build
+</code></pre>
+<p>Open the printed folder&#39;s <strong>investigation.html</strong>. Explain the difference between a storage warning, HTTP 503 span and the failing probe. Start the history-enabled investigator on 18087 and wait for archive import. Preview the MCP evidence paths without using a provider key.</p>
+<pre><code class="language-powershell">$report = Get-ChildItem frontend/employee-portal/test-results/cm-lab-*/investigation.html |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (!$report) { throw &#39;Run the storage investigation first.&#39; }
+$result = Join-Path $report.DirectoryName &#39;result.json&#39;
+.\investigator.ps1 -Replay $result -UseMcp -Port 18087 -Preview
+</code></pre>
+<p>The preview makes zero Gemini requests. If Wi-Fi is unavailable at interview time, present the earlier local reports and identify them as previous runs. Never fabricate a live outcome.</p>
+</article>
+<article id="interview"><h1>Technical interview practice</h1>
+<p>Start with the user problem. Describe one decision, the failure it handles, the test you wrote and the trade-off that remains. Use the answers below as prompts. Adapt them to what you personally implemented and verified.</p>
+<h2 id="interview-1">Architecture and ownership</h2>
+<h3 id="interview-2">1. What problem did you solve?</h3>
+<p>During a portal outage employees can lose access to useful policies and be unsure whether a request was saved. I separated two limited operations from the primary application. The backup serves verified shared files and records leave for later delivery. The engineering side collects evidence so an operator can investigate the incident.</p>
+<h3 id="interview-3">2. Why keep the primary backend together?</h3>
+<p>Documents, employee profiles and workflows share one Spring Boot application, session model and PostgreSQL database. That keeps transactions and authorization straightforward. Continuity and detection need independent processes because they must run while Nexus is unavailable. I would split further only for a clear scaling, ownership or isolation need.</p>
+<h3 id="interview-4">3. Is this highly available?</h3>
+<p>It demonstrates specific application and dependency failures on one machine. The Docker engine, host, power and local credentials are common dependencies. Surviving host failure would require independent infrastructure, identity, replicated storage, restore drills and measured recovery objectives.</p>
+<h3 id="interview-5">4. Why PostgreSQL and SeaweedFS?</h3>
+<p>PostgreSQL stores ownership, revisions and leave relationships. SeaweedFS gives the project an S3-compatible object API locally. The 20 MiB backup uses PostgreSQL bytea so a small snapshot and its metadata can be committed together. I would reconsider streaming and dedicated storage for larger snapshots.</p>
+<h2 id="interview-6">Data integrity and concurrency</h2>
+<h3 id="interview-7">5. What if the object upload succeeds and the metadata insert fails?</h3>
+<p>The pending-upload journal records intent before sending bytes. Publication commits metadata and clears the pending entry together. A failure can leave an unreferenced object. A later reconciliation process can identify candidates for cleanup. Cleanup is disabled on the shared development bucket. I would test crashes at each boundary before relying on it in production.</p>
+<h3 id="interview-8">6. Why isn&#39;t a checksum enough to authorize a download?</h3>
+<p>SHA-256 can show that retrieved bytes match the stored digest. It cannot determine whether this user may read the file or whether the copy is fresh. The service separately checks the session, ownership or shared policy, version and backup expiry.</p>
+<h3 id="interview-9">7. How do you handle simultaneous leave requests?</h3>
+<p>Lock the employee row before checking eligibility and overlapping dates. Two writers for one employee then see a serialized decision. A conditional update protects pending manager decisions. For higher concurrency I would measure contention and consider a database exclusion constraint for date ranges.</p>
+<h3 id="interview-10">8. How do you prevent duplicate operations?</h3>
+<p>The client keeps one UUID while retrying unchanged input. The primary scopes the key to the employee and checks the stored payload before returning an existing receipt. Reusing the key with different dates or a different reason conflicts. A fresh key is a new operation and still faces business validation.</p>
+<h3 id="interview-11">9. Do you guarantee exactly-once delivery?</h3>
+<p>No. A timeout can happen after a commit. Retrying with the same key avoids a second business record. If validation rejects delivery or the retry budget is exhausted, the status becomes REVIEW. The operator needs to reconcile uncertain outcomes.</p>
+<h3 id="interview-12">10. Why use a database queue instead of Kafka?</h3>
+<p>The local queue needs durable rows, audit events and modest throughput. A transaction can record a request and its first event together. The worker uses row locking and SKIP LOCKED. It holds a connection during delivery, which limits scale. A renewable lease or broker could reduce that cost but still requires consumer idempotency.</p>
+<h2 id="interview-13">Permissions and availability</h2>
+<h3 id="interview-14">11. Can a manager read an employee&#39;s private files?</h3>
+<p>No. The manager&#39;s workflow authority is separate from document ownership. The drill checks list visibility, metadata, direct download, history and a version-specific URL. It also verifies that the owner can read the file and the manager can read a shared control file.</p>
+<h3 id="interview-15">12. What happens when a shared document is revoked during a network partition?</h3>
+<p>The backup cannot immediately observe the change. A successful authoritative scan removes ineligible entries. A failed scan retains the previous verified copy until the 24-hour cutoff. Highly sensitive material should be excluded or require fresher authorization. A shorter cutoff trades availability for reduced exposure.</p>
+<h3 id="interview-16">13. Why do you need CSRF protection and a separate recovery credential?</h3>
+<p>Browsers automatically attach session cookies. CSRF tokens protect state-changing browser operations. Machine delivery uses a dedicated secret and a fixed employee operation. That secret is powerful within its scope. I would use managed service identity, encrypted transport and delegated employee authorization outside a local demo.</p>
+<h3 id="interview-17">14. How did you select what to cache?</h3>
+<p>I filter eligibility first, prioritize critical items, then rank by usage and freshness with penalties for size and revision activity. The synthetic stable trace covered all eligible critical document-days and 61.06% of reads. LRU covered 79.35% of reads but 17.14% of critical document-days. The critical set fit the budget, so I would retest with other sizes and distributions.</p>
+<h2 id="interview-18">AI and observability</h2>
+<h3 id="interview-19">15. Which models do you use?</h3>
+<p>MiniLM embeds queries and passages. FLAN-T5 Small proposes a local answer fragment. Java checks the source and constructs the citation. The investigator starts with deterministic rules. Optional operator replay uses Gemini 3.1 Flash-Lite for normalized fictional incident evidence. Employee file contents stay local.</p>
+<h3 id="interview-20">16. Why hybrid search and no vector database?</h3>
+<p>Keywords are good for exact terms. Embeddings can match paraphrases. The bounded snapshot is small enough to score candidates on demand and avoid a separate index that could retain revoked content. The cost is worker startup and a 48-candidate shortlist that can miss useful passages. I would benchmark recall and latency before adding a persistent index.</p>
+<h3 id="interview-21">17. How do you prevent hallucinated answers?</h3>
+<p>The backend withholds weak or ambiguous results and accepts a model fragment only if it can map it to a suitable source sentence. It returns the original sentence and server-owned citation. This limits fabricated wording. It cannot prove the sentence answers the question or covers every exception. A model once suggested a medical record when the source mentioned receipts. The verifier withheld it.</p>
+<h3 id="interview-22">18. What is the difference between metrics, logs and traces?</h3>
+<p>Metrics show how a signal changes over time. A log records an event such as an object-read warning. A trace groups work for one request. Matching the warning and failed span strengthens the evidence, but several underlying causes can still produce the same symptom.</p>
+<h3 id="interview-23">19. Why could the active incident list be empty after an outage?</h3>
+<p>The endpoint reports currently unresolved detector events. Three healthy readings can close an incident. A lab detector also runs separately. For completed incidents inspect the archive. A restarted detector may lose events before the collector sees them, so an empty response is not proof nothing failed.</p>
+<h3 id="interview-24">20. What does MCP add? Can any application use it?</h3>
+<p>MCP gives a client a typed interface to read incident evidence. The operator selects the application and incident. The model cannot issue arbitrary queries or run remediation. A new local service can register a health endpoint. Rich diagnosis still needs service-specific probes and evidence mappings. The trusted local tool server has no tenant isolation.</p>
+<h3 id="interview-25">21. How accurate is the diagnosis model?</h3>
+<p>The rules matched 13 synthetic expectations, including ten abstentions. Two accepted historical Gemini reviews involved the same storage incident. Counting those as two independent cases would inflate the evidence. I would collect held-out faults, compare identical inputs, and report wrong findings, abstentions, unavailable attempts, tokens and latency separately.</p>
+<h2 id="interview-26">Testing and design extensions</h2>
+<h3 id="interview-27">22. What did the concurrent benchmark actually measure?</h3>
+<p>Four separate signed-in sessions used one fictional employee account. Each issued 50 sequential measured downloads per path after five warm-ups. With Nexus stopped, 200 backup downloads matched the original 64 KiB fixture. The measured p95 was 6.27 ms in one local run. It does not establish multi-tenant capacity or an uptime guarantee.</p>
+<h3 id="interview-28">23. What does CI catch and what can it miss?</h3>
+<p>The required Document Service job builds on Java 21 and runs tests against disposable PostgreSQL and SeaweedFS. Failed compilation or tests fail the job. JaCoCo publishes coverage. The job excludes frontend builds, other services and multi-service drills, so those require separate verification.</p>
+<h3 id="interview-29">24. What would you improve first for production?</h3>
+<p>I would isolate credentials and service identities, minimize the backup reader&#39;s privileges, enforce retention, protect the operator interfaces, and move availability testing to independent hosts. Then I would measure realistic traffic, snapshot lag and recovery time before promising an availability target.</p>
+<h2 id="interview-30">Whiteboard rehearsal</h2>
+<p>Draw the employee, portal, primary PostgreSQL and object store first. Add a separate backup database and worker. Cross out Nexus and trace a shared download. Draw a queued leave submission, restore Nexus and lose its first acknowledgement. Show where the idempotency key is checked. Finish with the detector and investigator. Explain which component sees a symptom and which one owns the business decision.</p>
+</article>
+<article id="portfolio"><h1>ChaosMind engineering portfolio</h1>
+<p><strong>Can employees keep working when Nexus stops?</strong> The lab checks two operations. Employees can download a previously synchronized shared document. They can also save a leave request and get a receipt while the primary portal is down. Restoring Nexus delivers the request for manager review.</p>
+<p><a href="PROJECT_CONTEXT.md">Architecture diagrams</a> · <a href="../frontend/employee-portal/tests/portfolio-drill.mjs">Download drill</a> · <a href="../frontend/employee-portal/tests/recovery-drill.mjs">Leave drill</a> · <a href="../.github/workflows/ci.yml">CI workflow</a></p>
+<h2 id="portfolio-1">Reproduce the demo</h2>
+<p>Use Windows PowerShell from the repository root, Docker Desktop with Linux containers, Java 21, Node.js and Chrome. Use fictional data only. The lab creates fresh credentials and loopback ports. No hosted model or production endpoint is involved.</p>
+<pre><code class="language-powershell">npm.cmd ci --prefix frontend/employee-portal
+.\outage-lab.ps1 -Scenario Portfolio -Build
+.\outage-lab.ps1 -Scenario Recovery
+</code></pre>
+<ol>
+<li>Show the <a href="PROJECT_CONTEXT.md#employee-and-recovery-paths">employee data paths</a>. Point out that the primary still owns the original revision and the backup holds a bounded copy.</li>
+<li>Open the first run&#39;s <code>portfolio.json</code> in the printed evidence directory. Compare the private-file checks with the successful shared download. Show the three arrays of elapsed times. The outage stops the application while leaving both databases and object storage running.</li>
+<li>Open the second run&#39;s <code>queued.png</code> and <code>submitted.png</code>. The request survives a backup restart. Compare <code>managerVisibleRequests</code> and <code>repeatedKeyMatched</code> in <code>recovery.json</code>. A manager must still decide.</li>
+<li>For the investigation walkthrough, run <code>.\investigator.ps1 -Evaluate</code> with Python 3.12 and uv installed. Explain why recovered incidents disappear from the active list. Historical counts depend on local archives. This step makes no provider requests.</li>
+</ol>
+<h2 id="portfolio-2">Access checks</h2>
+<p>The Portfolio scenario makes 19 assertions against fresh applications with an employee, a manager and unauthenticated clients. A failed assertion fails the run. The checks include positive controls so denying every request cannot pass.</p>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Boundary</th>
+<th>Expected behavior</th>
+<th align="right">Checks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Primary and backup authentication</td>
+<td>Anonymous clients cannot download the shared file</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>Primary ownership</td>
+<td>Owner can read private bytes. Manager can read shared bytes but cannot list or access private metadata, downloads, history or an old revision route</td>
+<td align="right">7</td>
+</tr>
+<tr>
+<td>Workflow authority</td>
+<td>CSRF protection applies to leave. An employee session cannot authorize the recovery endpoint. A manager cannot read the backup inbox</td>
+<td align="right">3</td>
+</tr>
+<tr>
+<td>Snapshot and search</td>
+<td>Only the shared file appears. A private ID is unavailable. Shared phrase search succeeds. A private marker produces no passage or answer</td>
+<td align="right">5</td>
+</tr>
+<tr>
+<td>Nexus stopped</td>
+<td>Private content remains unavailable and anonymous access remains denied</td>
+<td align="right">2</td>
+</tr>
+</tbody></table></div>
+<p>These are regression checks for specified behavior. The lab has two demo accounts. It does not evaluate tenant isolation, credential rotation, immediate revocation or adversarial traffic. The backup models are absent in this Compose scenario, so the question check exercises fallback retrieval. <a href="adr/0020-local-answers.md">Local answer tests</a> run separately.</p>
+<h2 id="portfolio-3">Local download measurements</h2>
+<p>Each cell gives <strong>p50 / p95 in milliseconds</strong> from one disposable project. Each path uses five warm-ups followed by 50 sequential downloads of the same 65,536-byte fixture. Playwright measures from request start through reading the full body. Status and exact bytes are checked on every response. The timer excludes byte comparison, login, initial synchronization, container startup and teardown. Percentiles use nearest ranks 25 and 48.</p>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th align="right">Nexus healthy</th>
+<th align="right">Backup with Nexus healthy</th>
+<th align="right">Backup with Nexus stopped</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td align="right">8.76 / 10.59</td>
+<td align="right">2.66 / 4.28</td>
+<td align="right">2.62 / 3.66</td>
+</tr>
+<tr>
+<td>2</td>
+<td align="right">8.63 / 10.09</td>
+<td align="right">2.83 / 3.71</td>
+<td align="right">2.44 / 3.73</td>
+</tr>
+<tr>
+<td>3</td>
+<td align="right">8.41 / 10.43</td>
+<td align="right">2.72 / 4.33</td>
+<td align="right">2.42 / 4.83</td>
+</tr>
+<tr>
+<td>4</td>
+<td align="right">8.91 / 10.76</td>
+<td align="right">2.79 / 5.38</td>
+<td align="right">2.74 / 3.80</td>
+</tr>
+</tbody></table></div>
+<p>All four local reports recorded 19 passing checks and 50 matching downloads per path, including 200 measured downloads while Nexus was down. Runs 2 and 3 used a combined shell command that returned a nonzero status despite saving both reports. Run 4 repeated the documented launcher with a fresh build and confirmed exit code 0.</p>
+<p>The clients used local Docker port forwarding and established sessions. Nexus reads object storage and records access. The backup reads PostgreSQL bytes and checks the digest. The fixed order and warm cache limit comparisons. These measurements describe a single client and file size. They cannot establish sustained throughput, availability over time or production latency.</p>
+<h2 id="portfolio-4">Four concurrent sessions</h2>
+<p>Run this after the first build. Use <code>-Build</code> again after service code changes.</p>
+<pre><code class="language-powershell">.\outage-lab.ps1 -Scenario Portfolio -Clients 4
+</code></pre>
+<p>One additional lab run used four independently authenticated sessions for the same demo employee. Each client completed five warm-ups and then 50 sequential reads per path, with the four clients running together. The same 64 KiB file was used throughout. All 19 checks passed. Each row pools 200 timed reads across clients.</p>
+<div class="scroll" role="region" aria-label="Scrollable data table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th align="right">Verified</th>
+<th align="right">Median ms</th>
+<th align="right">p95 ms</th>
+<th align="right">Downloads per second</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Healthy Nexus</td>
+<td align="right">200/200</td>
+<td align="right">11.65</td>
+<td align="right">17.60</td>
+<td align="right">318.0</td>
+</tr>
+<tr>
+<td>Healthy backup</td>
+<td align="right">200/200</td>
+<td align="right">4.80</td>
+<td align="right">8.34</td>
+<td align="right">723.0</td>
+</tr>
+<tr>
+<td>Backup with Nexus stopped</td>
+<td align="right">200/200</td>
+<td align="right">4.20</td>
+<td align="right">6.27</td>
+<td align="right">841.6</td>
+</tr>
+</tbody></table></div>
+<p>Throughput divides verified sample count by the elapsed time for the concurrent batch, including client verification and disposal. Warm-ups and login are excluded. These short runs share an account, machine, object and cache. The observed difference between healthy and outage timings cannot establish that an outage improves performance.</p>
+<h2 id="portfolio-5">Other measured outcomes</h2>
+<ul>
+<li><a href="adr/0022-recovery-drill.md">Recovery</a> took 9.677 seconds in the original drill and 9.693 seconds in the UI verification run. Both measurements include startup and polling. Both users saw one pending record after replay.</li>
+<li><a href="cache-benchmark.md">Cache policy</a> covered all eligible critical document-days on a synthetic stable trace while covering 61.06% of reads. LRU covered 79.35% of reads and 17.14% of critical document-days. The trace&#39;s critical files fit inside the budget.</li>
+<li><a href="adr/0017-diagnosis-evaluation.md">Diagnosis</a> matched 13 synthetic rule cases, including ten expected abstentions. Both historical Gemini receipts concerned one storage incident. That sample cannot establish general model accuracy.</li>
+</ul>
+<h2 id="portfolio-6">Interview questions</h2>
+<p><strong>What keeps a private file out of an answer?</strong> The snapshot worker selects shared documents before ranking. The serving application checks authentication, expiry and digest before retrieving text. The model never grants access. Revocation during a partition may take up to the 24-hour expiry window.</p>
+<p><strong>How can delivery happen twice without creating two requests?</strong> The employee ID and operation key identify the primary write. Nexus checks the committed payload while holding the employee lock. A repeated matching payload returns the stored ID. Changed content conflicts. The lab repeats the operation after commit, and a separate queue test simulates an uncertain acknowledgement.</p>
+<p><strong>What would you test next?</strong> Vary file size and request concurrency, randomize phase order, and measure synchronization lag. Include revocation while disconnected. Test held-out incidents before drawing conclusions about diagnosis quality.</p>
+<h2 id="portfolio-7">Resume bullets</h2>
+<ul>
+<li>Built a Java 21 and PostgreSQL continuity service with shared-only snapshots, checksum verification and a 20 MiB selection budget. Automated 19 access and fallback checks in isolated Docker environments.</li>
+<li>Implemented durable deferred leave with bounded retries, audit events and actor-scoped idempotency. Verified that a backup restart and duplicate submission produced one pending manager request.</li>
+<li>Integrated a read-only FastAPI and LangGraph investigation workflow with Prometheus, Loki, Tempo and local MCP tools. Evaluated deterministic findings on 13 synthetic cases including ten required abstentions.</li>
+</ul>
+<h2 id="portfolio-8">Release boundary</h2>
+<p>GitHub Actions runs the Document Service Maven verification and publishes JaCoCo coverage. The portfolio drills run locally. Before broader deployment, isolate snapshot credentials, replace demo identities, secure service-to-service transport and define retention for queued requests. This single-host lab has no automated deployment.</p>
+</article><a id="next"></a></main>
+<aside aria-label="On this page"><h2>On this page</h2><div></div></aside>
+</div>
+<script>
+const $=s=>document.querySelector(s)
+const all=s=>Array.from(document.querySelectorAll(s))
+const links=all('#chapters a')
+for(const [name,port,path=''] of [['Nexus',18082],['Backups',18083],['Probe status',18085,'/api/status'],['Investigator',18087,'/docs'],['Operations',18088],['Grafana',13000,'/d/chaosmind/overview']]){
+ const a=document.createElement('a'),number=document.createElement('small')
+ a.textContent=name;number.textContent=port;a.append(number)
+ a.href='http://127.0.0.1:'+port+path;a.target='_blank';a.rel='noopener'
+ $('.apps').append(a)
+}
+for(const pre of all('pre')){
+ const code=pre.querySelector('code'),label=document.createElement('span'),button=document.createElement('button')
+ label.textContent=code.classList.contains('language-sql')?'SQL':'PowerShell'
+ button.textContent='Copy';button.setAttribute('aria-live','polite')
+ button.onclick=async()=>{
+   try{await navigator.clipboard.writeText(code.textContent.trimEnd());button.textContent='Copied'}
+   catch{const selection=getSelection();selection.selectAllChildren(code);button.textContent='Press Ctrl+C'}
+   setTimeout(()=>button.textContent='Copy',2400)
+ }
+ pre.append(label,button)
+}
+for(const h of all('#interview h3')){
+ const box=document.createElement('details'),q=document.createElement('summary')
+ q.textContent=h.textContent;box.id=h.id;box.append(q,h.nextElementSibling);h.replaceWith(box)
+}
+function show(){
+ const target=document.getElementById(location.hash.slice(1))
+ const chapter=target?.closest('article')||$('#start')
+ const index=links.findIndex(a=>a.hash==='#'+chapter.id)
+ for(const a of links)a.removeAttribute('aria-current')
+ links[index].setAttribute('aria-current','page')
+ for(const article of all('article'))article.hidden=article!==chapter
+ const toc=$('aside div');toc.replaceChildren()
+ for(const h of chapter.querySelectorAll('h2')){
+  const a=document.createElement('a');a.href='#'+h.id;a.textContent=h.textContent;toc.append(a)
+ }
+ const next=links[(index+1)%links.length]
+ $('#next').href=next.hash
+ $('#next').textContent=(index===links.length-1?'Back to ':'Next · ')+next.textContent
+ document.title=links[index].textContent+' · ChaosMind'
+ if(target?.matches('details'))target.open=true
+ if(!target||target===chapter)window.scrollTo(0,0)
+ else target.scrollIntoView()
+ if(matchMedia('(max-width:800px)').matches)$('#chapters').scrollLeft=links[index].offsetLeft-links[0].offsetLeft
+}
+window.addEventListener('hashchange',show)
+show()
+let closed=[]
+window.onbeforeprint=()=>{closed=all('details:not([open])');for(const d of closed)d.open=true}
+window.onafterprint=()=>{for(const d of closed)d.open=false}
+$('#print').onclick=()=>window.print()
+</script>
+</body>
+</html>
